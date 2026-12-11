@@ -1,0 +1,236 @@
+diff --git a/src/core/webos/SDL_webos_init.c b/src/core/webos/SDL_webos_init.c
+index b640d92..a666e81 100644
+--- a/src/core/webos/SDL_webos_init.c
++++ b/src/core/webos/SDL_webos_init.c
+@@ -19,6 +19,30 @@ static SDL_webOSPowerState s_powerState = SDL_WEBOS_POWER_STATE_UNKNOWN;
+ static int getNativeLifeCycleInterfaceVersion(const char *appId);
+ 
+ static SDL_bool registerApp(const char *appId, int interfaceVersion);
++/* WebOCU Dock: tell the app about a relaunch. SDL_RaiseWindow alone does nothing to a hidden
++ * window and sends no event, so the app gets an SDL_USEREVENT with code 'RLNC' and shows itself. */
++static void WebOCU_PushRelaunch(void)
++{
++    SDL_Event event;
++    SDL_zero(event);
++    event.type = SDL_USEREVENT;
++    event.user.code = 0x524C4E43; /* 'RLNC' */
++    SDL_PushEvent(&event);
++}
++
++/* WebOCU Shades: tell the app about the TV's power state (Active, Screen Saver, Screen Off), which
++ * SDL keeps to itself: an SDL_USEREVENT with code 'POWR' and the SDL_webOSPowerState in data1. A
++ * picture painted over the screen keeps the backlight on, so the app takes its layer away. */
++static void WebOCU_PushPowerState(SDL_webOSPowerState state)
++{
++    SDL_Event event;
++    SDL_zero(event);
++    event.type = SDL_USEREVENT;
++    event.user.code = 0x504F5752; /* 'POWR' */
++    event.user.data1 = (void *)(intptr_t)state;
++    SDL_PushEvent(&event);
++}
++
+ static int lifecycleCallbackVersion1(LSHandle *sh, LSMessage *reply, HContext *ctx);
+ static int lifecycleCallbackVersion2(LSHandle *sh, LSMessage *reply, HContext *ctx);
+ 
+@@ -207,6 +231,7 @@ static int lifecycleCallbackVersion1(LSHandle *sh, LSMessage *reply, HContext *c
+                 if (device->windows) {
+                     SDL_RaiseWindow(device->windows);
+                 }
++                WebOCU_PushRelaunch();
+             }
+         }
+     }
+@@ -230,6 +255,7 @@ static int lifecycleCallbackVersion2(LSHandle *sh, LSMessage *reply, HContext *c
+                 if (device->windows) {
+                     SDL_RaiseWindow(device->windows);
+                 }
++                WebOCU_PushRelaunch();
+             } else if (SDL_strncmp(message_buf.m_str, "close", message_buf.m_len) == 0) {
+                 SDL_SendQuit();
+             }
+@@ -314,6 +340,7 @@ static int powerStateCallback(LSHandle *sh, LSMessage *reply, HContext *ctx)
+     jdomparser_ref parser = NULL;
+     jvalue_ref parsed = NULL;
+     jvalue_ref state = NULL;
++    SDL_webOSPowerState before = s_powerState; /* WebOCU Shades */
+     if ((parsed = SDL_webOSJsonParse(HELPERS_HLunaServiceMessage(reply), &parser, 1)) == NULL) {
+         return 0;
+     }
+@@ -332,6 +359,9 @@ static int powerStateCallback(LSHandle *sh, LSMessage *reply, HContext *ctx)
+         }
+     }
+     PBNJSON_jdomparser_release(&parser);
++    if (s_powerState != before) {
++        WebOCU_PushPowerState(s_powerState); /* WebOCU Shades */
++    }
+     return 1;
+ }
+ 
+diff --git a/src/video/wayland/SDL_waylandvideo.c b/src/video/wayland/SDL_waylandvideo.c
+index ab9f052..8299236 100644
+--- a/src/video/wayland/SDL_waylandvideo.c
++++ b/src/video/wayland/SDL_waylandvideo.c
+@@ -970,8 +970,13 @@ static void display_handle_global(void *data, struct wl_registry *registry, uint
+         wl_webos_input_manager_add_listener(d->webos_input_manager, &webos_input_manager_listener, d);
+     } else if (SDL_strcmp(interface, "wl_starfish_pointer") == 0) {
+         SDL_VideoDevice *device = SDL_GetVideoDevice();
++        const char *sleep_hint = SDL_GetHint(SDL_HINT_WEBOS_CURSOR_SLEEP_TIME);
+         d->starfish_pointer = wl_registry_bind(registry, id, &wl_starfish_pointer_interface, 1);
+-        wl_starfish_pointer_set_mrcu_standby_timer(d->starfish_pointer, device->webos_cursor_sleep_time);
++        /* WebOCU Shades: "keep" leaves the remote's standby timer as the TV has it: an app that stays
++         * up all the time must not change the pointer's timeout for every other app. */
++        if (sleep_hint == NULL || SDL_strcmp(sleep_hint, "keep") != 0) {
++            wl_starfish_pointer_set_mrcu_standby_timer(d->starfish_pointer, device->webos_cursor_sleep_time);
++        }
+     } else if (SDL_strcmp(interface, "text_model_factory") == 0) {
+         // Warning! Requests of text_model after set_content_type (5) has broken ABI.
+         // Get proper opcode at runtime when those calls are needed.
+diff --git a/src/video/wayland/SDL_waylandwebos.c b/src/video/wayland/SDL_waylandwebos.c
+index f429008..982e2dc 100644
+--- a/src/video/wayland/SDL_waylandwebos.c
++++ b/src/video/wayland/SDL_waylandwebos.c
+@@ -47,9 +47,70 @@ static const char *webos_window_hints[] = {
+     SDL_HINT_WEBOS_CURSOR_CALIBRATION_DISABLE,
+     SDL_HINT_WEBOS_CURSOR_FREQUENCY,
+     SDL_HINT_WEBOS_CURSOR_SLEEP_TIME,
++    "SDL_WEBOS_SURFACE_PROPS", /* WebOCU Shades */
++    "SDL_WEBOS_INPUT_REGION",  /* WebOCU Shades */
+     NULL,
+ };
+ 
++/* WebOCU Shades: more properties of the window's webOS shell surface, from the hint
++ * SDL_WEBOS_SURFACE_PROPS = "name=value;name=value" (LG's needFocus, keepWindowOnAppSwitch, ...).
++ * Set on SDL's own shell surface: a second get_shell_surface for the same wl_surface would make the
++ * compositor drop the first one, and SDL with it. */
++static void WebOCU_SetSurfaceProps(SDL_WindowData *data, const char *props)
++{
++    char *copy, *item, *save = NULL;
++    if (data == NULL || data->shell_surface.webos.webos == NULL || props == NULL || *props == '\0') {
++        return;
++    }
++    copy = SDL_strdup(props);
++    if (copy == NULL) {
++        return;
++    }
++    for (item = SDL_strtokr(copy, ";", &save); item != NULL; item = SDL_strtokr(NULL, ";", &save)) {
++        char *eq = SDL_strchr(item, '=');
++        if (eq == NULL || eq == item) {
++            continue;
++        }
++        *eq = '\0';
++        wl_webos_shell_surface_set_property(data->shell_surface.webos.webos, item, eq + 1);
++    }
++    SDL_free(copy);
++}
++
++/* WebOCU Shades: the surface's input region, from the hint SDL_WEBOS_INPUT_REGION in surface pixels:
++ * unset or "" the whole surface (Wayland's default), "none" nothing, else "x,y,w,h;x,y,w,h". Outside
++ * the region the pointer goes to the surface below. `commit`: apply it now rather than with the next
++ * frame. */
++static void WebOCU_SetInputRegion(_THIS, SDL_WindowData *data, const char *spec, SDL_bool commit)
++{
++    SDL_VideoData *viddata = (SDL_VideoData *)_this->driverdata;
++    struct wl_region *region = NULL;
++    if (data == NULL || data->surface == NULL || viddata == NULL || viddata->compositor == NULL) {
++        return;
++    }
++    if (spec != NULL && *spec != '\0') {
++        char *copy = SDL_strdup(spec), *item, *save = NULL;
++        region = wl_compositor_create_region(viddata->compositor);
++        if (copy != NULL && SDL_strcmp(copy, "none") != 0) {
++            for (item = SDL_strtokr(copy, ";", &save); item != NULL; item = SDL_strtokr(NULL, ";", &save)) {
++                int x, y, w, h;
++                if (SDL_sscanf(item, "%d,%d,%d,%d", &x, &y, &w, &h) == 4 && w > 0 && h > 0) {
++                    wl_region_add(region, x, y, w, h);
++                }
++            }
++        }
++        SDL_free(copy);
++    }
++    wl_surface_set_input_region(data->surface, region);
++    if (region != NULL) {
++        wl_region_destroy(region);
++    }
++    if (commit) {
++        wl_surface_commit(data->surface);
++        WAYLAND_wl_display_flush(viddata->display);
++    }
++}
++
+ static void webos_shell_handle_state(void *data, struct wl_webos_shell_surface *wl_webos_shell_surface, uint32_t state);
+ 
+ static void webos_shell_handle_position(void *data, struct wl_webos_shell_surface *wl_webos_shell_surface, int32_t x, int32_t y);
+@@ -176,6 +237,16 @@ int WaylandWebOS_SetupSurface(_THIS, SDL_WindowData *data)
+             wl_webos_shell_surface_set_property(data->shell_surface.webos.webos, "_WEBOS_WINDOW_CLASS", hintValue);
+         }
+     }
++    /* WebOCU Dock: the window type the compositor gives the surface (_WEBOS_WINDOW_TYPE_CARD,
++     * _WEBOS_WINDOW_TYPE_POPUP, _WEBOS_WINDOW_TYPE_OVERLAY, ...), as the web app manager sets it from
++     * appinfo.json's defaultWindowType. Unset leaves the compositor's default (a card). */
++    if ((hintValue = SDL_GetHint("SDL_WEBOS_WINDOW_TYPE")) != NULL && *hintValue != '\0') {
++        wl_webos_shell_surface_set_property(data->shell_surface.webos.webos, "_WEBOS_WINDOW_TYPE", hintValue);
++    }
++    /* WebOCU Shades: the extra properties and the input region, before the first commit (the
++     * compositor reads the window type and the focus policy when it maps the surface). */
++    WebOCU_SetSurfaceProps(data, SDL_GetHint("SDL_WEBOS_SURFACE_PROPS"));
++    WebOCU_SetInputRegion(_this, data, SDL_GetHint("SDL_WEBOS_INPUT_REGION"), SDL_FALSE);
+     wl_webos_shell_surface_set_property(data->shell_surface.webos.webos, "_WEBOS_ACCESS_POLICY_FORCESTRETCH", "true");
+     return 0;
+ }
+@@ -243,6 +314,16 @@ static void WindowHintsCallback(void *userdata, const char *name, const char *ol
+     if (win_data == NULL) {
+         return;
+     }
++    /* WebOCU Shades: these two change while the window is up. */
++    if (SDL_strcmp(name, "SDL_WEBOS_SURFACE_PROPS") == 0) {
++        WebOCU_SetSurfaceProps(win_data, newValue);
++        WAYLAND_wl_display_flush(((SDL_VideoData *)_this->driverdata)->display);
++        return;
++    }
++    if (SDL_strcmp(name, "SDL_WEBOS_INPUT_REGION") == 0) {
++        WebOCU_SetInputRegion(_this, win_data, newValue, SDL_TRUE);
++        return;
++    }
+     if (SDL_strcmp(name, SDL_HINT_WEBOS_ACCESS_POLICY_KEYS_BACK) == 0) {
+         wl_webos_shell_surface_set_property(win_data->shell_surface.webos.webos, "_WEBOS_ACCESS_POLICY_KEYS_BACK",
+                                             SDL_GetStringBoolean(newValue, SDL_FALSE) ? "true" : "false");
+diff --git a/src/video/wayland/SDL_waylandwindow.c b/src/video/wayland/SDL_waylandwindow.c
+index 918a1ef..baf205b 100644
+--- a/src/video/wayland/SDL_waylandwindow.c
++++ b/src/video/wayland/SDL_waylandwindow.c
+@@ -1351,6 +1351,20 @@ void Wayland_ShowWindow(_THIS, SDL_Window *window)
+     }
+ #ifdef SDL_VIDEO_DRIVER_WAYLAND_WEBOS
+     else if (c->shell.wl) {
++        /* WebOCU Dock: Wayland_HideWindow destroys the webOS shell surfaces, and only
++         * Wayland_CreateWindow makes them, so a window shown again called them through NULL and
++         * crashed (wl_proxy_marshal). Make them again, as a new window does. */
++        if (data->shell_surface.webos.wl == NULL) {
++            data->shell_surface.webos.wl = wl_shell_get_shell_surface(c->shell.wl, data->surface);
++            wl_shell_surface_set_class(data->shell_surface.webos.wl, c->classname);
++        }
++        if (c->shell.webos && data->shell_surface.webos.webos == NULL) {
++            data->shell_surface.webos.webos = wl_webos_shell_get_shell_surface(c->shell.webos, data->surface);
++            wl_webos_shell_surface_set_user_data(data->shell_surface.webos.webos, data);
++            /* As a new window's: the compositor's first state brings the app to the foreground. */
++            data->webos_shell_state = 0;
++            WaylandWebOS_SetupSurface(_this, data);
++        }
+         if (window->flags & SDL_WINDOW_FULLSCREEN) {
+             wl_shell_surface_set_fullscreen(data->shell_surface.webos.wl, WL_SHELL_SURFACE_FULLSCREEN_METHOD_DEFAULT, 0, NULL);
+         } else {
+@@ -1939,6 +1953,13 @@ void Wayland_MinimizeWindow(_THIS, SDL_Window *window)
+         }
+         xdg_toplevel_set_minimized(wind->shell_surface.xdg.roleobj.toplevel);
+     }
++#ifdef SDL_VIDEO_DRIVER_WAYLAND_WEBOS
++    /* WebOCU Dock: ask the webOS compositor to minimise the window, which sends the app to the
++     * background the way the remote's Home does. */
++    else if (wind->shell_surface.webos.webos) {
++        wl_webos_shell_surface_set_state(wind->shell_surface.webos.webos, WL_WEBOS_SHELL_SURFACE_STATE_MINIMIZED);
++    }
++#endif /* SDL_VIDEO_DRIVER_WAYLAND_WEBOS */
+ 
+     WAYLAND_wl_display_flush(viddata->display);
+ }

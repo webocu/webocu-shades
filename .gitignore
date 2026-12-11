@@ -1,0 +1,19 @@
+# Build output (make clean / distclean / purge)
+/target/
+/build/
+/dist/
+# The TV's apps, icons and fonts for the simulator (make tv-fixtures)
+/fixtures/
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+
+# Editors and assistants
+.vscode
+.idea
+.claude
+.cursor
+CLAUDE.md
+AGENT*.md

@@ -1,0 +1,116 @@
+key	en	ru	de	es	fr	pl	sr	uk
+app.title	Shades	Shades	Shades	Shades	Shades	Shades	Shades	Shades
+state.on	On	Вкл.	Ein	Activado	Activé	Włączone	Укључено	Увімк.
+state.off	Off	Выкл.	Aus	Desactivado	Désactivé	Wyłączone	Искључено	Вимк.
+tile.preset	Mode	Режим	Modus	Modo	Mode	Tryb	Режим	Режим
+preset.night	Night	Ночь	Nacht	Noche	Nuit	Noc	Ноћ	Ніч
+preset.cinema	Cinema	Кино	Kino	Cine	Cinéma	Kino	Биоскоп	Кіно
+preset.reading	Reading	Чтение	Lesen	Lectura	Lecture	Czytanie	Читање	Читання
+preset.red	Red night	Красная ночь	Rote Nacht	Noche roja	Nuit rouge	Czerwona noc	Црвена ноћ	Червона ніч
+preset.evening	Evening	Вечер	Abend	Tarde	Soirée	Wieczór	Вече	Вечір
+preset.dark	Dark room	Тёмная комната	Dunkler Raum	Sala oscura	Pièce sombre	Ciemny pokój	Мрачна соба	Темна кімната
+preset.soft	Soft	Мягкий	Sanft	Suave	Doux	Łagodny	Благи	М'який
+preset.vintage	Vintage	Винтаж	Vintage	Vintage	Vintage	Vintage	Винтиџ	Вінтаж
+preset.cool	Cool	Прохладный	Kühl	Frío	Frais	Chłodny	Хладни	Прохолодний
+preset.custom	Custom	Свой	Eigene	Personalizado	Personnalisé	Własny	Прилагођено	Власний
+tile.dim	Dimming	Затемнение	Abdunkeln	Oscurecer	Assombrir	Przyciemnienie	Затамњење	Затемнення
+tile.tint	Tint	Оттенок	Farbton	Tono	Teinte	Odcień	Нијанса	Відтінок
+tile.strength	Tint strength	Сила оттенка	Farbstärke	Intensidad del tono	Intensité de teinte	Siła odcienia	Јачина нијансе	Сила відтінку
+tile.eco	Eco mode	Эко-режим	Eco-Modus	Modo eco	Mode éco	Tryb eco	Еко режим	Еко-режим
+tile.schedule	Schedule	Расписание	Zeitplan	Horario	Planification	Harmonogram	Распоред	Розклад
+tile.autostart	Start with TV	Автозапуск	Autostart	Inicio automático	Démarrage auto	Autostart	Аутостарт	Автозапуск
+tile.from	Start	Начало	Beginn	Inicio	Début	Początek	Почетак	Початок
+tile.to	End	Конец	Ende	Fin	Fin	Koniec	Крај	Кінець
+tint.none	None	Нет	Keiner	Ninguno	Aucune	Brak	Без	Немає
+tint.warm	Warm	Тёплый	Warm	Cálido	Chaud	Ciepły	Топла	Теплий
+tint.amber	Amber	Янтарь	Bernstein	Ámbar	Ambre	Bursztyn	Ћилибар	Бурштин
+tint.red	Red	Красный	Rot	Rojo	Rouge	Czerwony	Црвена	Червоний
+tint.sepia	Sepia	Сепия	Sepia	Sepia	Sépia	Sepia	Сепија	Сепія
+tint.blue	Blue	Синий	Blau	Azul	Bleu	Niebieski	Плава	Синій
+tint.green	Green	Зелёный	Grün	Verde	Vert	Zielony	Зелена	Зелений
+tint.orange	Orange	Оранжевый	Orange	Naranja	Orange	Pomarańczowy	Наранџаста	Оранжевий
+tint.crimson	Crimson	Малиновый	Karmesinrot	Carmesí	Cramoisi	Karmazynowy	Гримизна	Малиновий
+tint.rose	Rose	Алый	Rose	Rosa oscuro	Rose foncé	Różany	Ружа	Червоно-рожевий
+tint.magenta	Magenta	Пурпурный	Magenta	Magenta	Magenta	Magenta	Магента	Маджента
+tint.purple	Purple	Сиреневый	Purpur	Púrpura	Pourpre	Purpurowy	Пурпурна	Пурпуровий
+tint.cyan	Cyan	Голубой	Cyan	Cian	Cyan	Cyjan	Цијан	Циан
+tint.teal	Teal	Бирюзовый	Blaugrün	Verde azulado	Bleu-vert	Morski	Тиркизна	Бірюзовий
+tint.lime	Lime	Лаймовый	Limette	Lima	Citron vert	Limonkowy	Лимета	Лаймовий
+tint.yellow	Yellow	Жёлтый	Gelb	Amarillo	Jaune	Żółty	Жута	Жовтий
+energy.off	Off	Выкл.	Aus	Desactivado	Désactivé	Wyłączone	Искључено	Вимк.
+energy.min	Minimum	Минимум	Minimum	Mínimo	Minimum	Minimalne	Минимум	Мінімум
+energy.med	Medium	Средне	Mittel	Medio	Moyen	Średnie	Средње	Середнє
+energy.max	Maximum	Максимум	Maximum	Máximo	Maximum	Maksymalne	Максимум	Максимум
+energy.auto	Auto	Авто	Auto	Automático	Auto	Auto	Аутоматски	Авто
+panel.hint	Pointer in the top-left corner for 2 s opens this panel	Курсор в левом верхнем углу 2 с открывает эту панель	Zeiger 2 s in der Ecke oben links öffnet dieses Feld	El puntero 2 s en la esquina superior izquierda abre este panel	Le pointeur 2 s dans le coin en haut à gauche ouvre ce panneau	Kursor 2 s w lewym górnym rogu otwiera ten panel	Показивач 2 с у горњем левом углу отвара овај панел	Курсор 2 с у лівому верхньому куті відкриває цю панель
+btn.power	Turn the layer on or off	Включить или выключить слой	Ebene ein- oder ausschalten	Activar o desactivar la capa	Activer ou désactiver le calque	Włącz lub wyłącz warstwę	Укључи или искључи слој	Увімкнути або вимкнути шар
+btn.quit	Close Shades	Закрыть Shades	Shades schließen	Cerrar Shades	Fermer Shades	Zamknij Shades	Затвори Shades	Закрити Shades
+btn.settings	Settings	Настройки	Einstellungen	Ajustes	Paramètres	Ustawienia	Подешавања	Налаштування
+toast.needRoot	Root privileges required	Требуются права root	Root-Rechte erforderlich	Se requieren privilegios de root	Privilèges root requis	Wymagane uprawnienia root	Потребне су root привилегије	Потрібні права root
+toast.failed	Request failed	Запрос не выполнен	Anfrage fehlgeschlagen	La petición falló	Requête échouée	Żądanie się nie udało	Захтев није успео	Запит не вдався
+toast.autostartOn	Shades starts with the TV	Shades запускается вместе с ТВ	Shades startet mit dem Fernseher	Shades se inicia con el TV	Shades démarre avec le téléviseur	Shades uruchamia się z telewizorem	Shades се покреће са ТВ-ом	Shades запускається разом із ТВ
+toast.autostartOff	Autostart off	Автозапуск выключен	Autostart aus	Inicio automático desactivado	Démarrage auto désactivé	Autostart wyłączony	Аутостарт искључен	Автозапуск вимкнено
+toast.scheduleOn	On at {from}, off at {to}	Включится в {from}, выключится в {to}	Ein um {from}, aus um {to}	Se activa a las {from}, se desactiva a las {to}	Activé à {from}, désactivé à {to}	Włączy się o {from}, wyłączy o {to}	Укључује се у {from}, искључује у {to}	Увімкнеться о {from}, вимкнеться о {to}
+section.common	General	Общие	Allgemein	General	Général	Ogólne	Опште	Загальні
+section.common.short	General	Общие	Allgemein	General	Général	Ogólne	Опште	Загальні
+section.look	Appearance	Внешний вид	Darstellung	Apariencia	Apparence	Wygląd	Изглед	Вигляд
+section.look.short	Appearance	Вид	Darstellung	Apariencia	Apparence	Wygląd	Изглед	Вигляд
+section.about	About	О программе	Über	Acerca de	À propos	O programie	О програму	Про програму
+section.about.short	About	О программе	Über	Acerca de	À propos	O programie	О програму	Про програму
+section.about.sub	Version and author	Версия и автор	Version und Autor	Versión y autor	Version et auteur	Wersja i autor	Верзија и аутор	Версія та автор
+section.common.sub	The app's language	Язык приложения	Sprache der App	Idioma de la app	Langue de l'app	Język aplikacji	Језик апликације	Мова застосунку
+section.look.sub	Mode, contrast, accent colour and transparency	Режим, контраст, цвет акцента и прозрачность	Modus, Kontrast, Akzentfarbe und Transparenz	Modo, contraste, color de acento y transparencia	Mode, contraste, couleur d'accent et transparence	Tryb, kontrast, kolor akcentu i przezroczystość	Режим, контраст, боја акцента и провидност	Режим, контраст, колір акценту і прозорість
+app.language	Language	Язык интерфейса	Sprache	Idioma	Langue	Język	Језик	Мова
+app.language.hint	Language of Shades; by default the TV's language	Язык Shades; по умолчанию язык телевизора	Sprache von Shades; als Vorgabe die Sprache des Fernsehers	Idioma de Shades; por defecto, el idioma del televisor	Langue de Shades ; par défaut, celle du téléviseur	Język Shades; domyślnie język telewizora	Језик Shades; подразумевано језик телевизора	Мова Shades; типово мова телевізора
+app.darkMode	Dark mode	Тёмный режим	Dunkler Modus	Modo oscuro	Mode sombre	Tryb ciemny	Тамни режим	Темний режим
+app.darkMode.hint	Off — the light palette, on both contrast levels	Выключен — светлая палитра, в обычном и контрастном виде	Aus — die helle Palette, auf beiden Kontraststufen	Apagado — la paleta clara, en ambos niveles de contraste	Désactivé — la palette claire, aux deux niveaux de contraste	Wyłączony — jasna paleta, na obu poziomach kontrastu	Искључено — светла палета, на оба нивоа контраста	Вимкнено — світла палітра, на обох рівнях контрасту
+app.contrast	Contrast theme	Контрастная тема	Kontrastthema	Tema de contraste	Thème contrasté	Motyw kontrastowy	Контрастна тема	Контрастна тема
+app.contrast.hint	Plain black or plain white, selector in the accent colour	Чистый чёрный или белый, выделение цветом	Reines Schwarz oder reines Weiß, Auswahl in der Akzentfarbe	Negro puro o blanco puro, la selección en el color de acento	Noir pur ou blanc pur, la sélection dans la couleur d'accent	Czysta czerń albo czysta biel, zaznaczenie w kolorze akcentu	Чисто црна или чисто бела, избор у боји акцента	Чистий чорний або чистий білий, вибір у кольорі акценту
+app.accent	Accent colour	Цвет	Akzentfarbe	Color de acento	Couleur d'accent	Kolor akcentu	Боја акцента	Колір акценту
+app.accent.hint	Colour of the highlights: active section, switches, sliders	Цвет выделения: активный раздел, переключатели, ползунки	Farbe der Hervorhebungen: Abschnitt, Schalter, Regler	Color de las marcas: sección activa, interruptores, deslizadores	Couleur des marques : section active, interrupteurs, curseurs	Kolor wyróżnień: aktywna sekcja, przełączniki, suwaki	Боја ознака: активни одељак, прекидачи, клизачи	Колір позначок: активний розділ, перемикачі, повзунки
+app.transparency	Transparency	Прозрачность	Transparenz	Transparencia	Transparence	Przezroczystość	Провидност	Прозорість
+app.transparency.hint	How much of the picture shows through the panels; none at the left end	Сколько изображения просвечивает сквозь панели; слева — ничего	Wie viel Bild durch die Panels scheint; links — nichts	Cuánta imagen se ve a través de los paneles; a la izquierda, nada	Quelle part de l'image se voit à travers les panneaux ; à gauche, aucune	Ile obrazu prześwituje przez panele; po lewej — nic	Колико слике се види кроз плоче; лево — ништа	Скільки зображення видно крізь панелі; ліворуч — нічого
+lang.auto	TV settings	Настройки ТВ	TV-Einstellungen	Ajustes del TV	Paramètres du téléviseur	Ustawienia telewizora	Подешавања ТВ-а	Налаштування ТВ
+lang.en	English	English	English	English	English	English	English	English
+lang.ru	Русский	Русский	Русский	Русский	Русский	Русский	Русский	Русский
+lang.de	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch
+lang.es	Español	Español	Español	Español	Español	Español	Español	Español
+lang.fr	Français	Français	Français	Français	Français	Français	Français	Français
+lang.pl	Polski	Polski	Polski	Polski	Polski	Polski	Polski	Polski
+lang.sr	Српски	Српски	Српски	Српски	Српски	Српски	Српски	Српски
+lang.uk	Українська	Українська	Українська	Українська	Українська	Українська	Українська	Українська
+accent.red	Red	Красный	Rot	Rojo	Rouge	Czerwony	Црвена	Червоний
+accent.orange	Orange	Оранжевый	Orange	Naranja	Orange	Pomarańczowy	Наранџаста	Оранжевий
+accent.amber	Amber	Янтарный	Bernstein	Ámbar	Ambre	Bursztynowy	Ћилибарска	Бурштиновий
+accent.yellow	Yellow	Жёлтый	Gelb	Amarillo	Jaune	Żółty	Жута	Жовтий
+accent.lime	Lime	Лаймовый	Limette	Lima	Citron vert	Limonkowy	Лимета	Лаймовий
+accent.green	Green	Зелёный	Grün	Verde	Vert	Zielony	Зелена	Зелений
+accent.emerald	Emerald	Изумрудный	Smaragd	Esmeralda	Émeraude	Szmaragdowy	Смарагдна	Смарагдовий
+accent.teal	Teal	Бирюзовый	Blaugrün	Verde azulado	Bleu-vert	Morski	Тиркизна	Бірюзовий
+accent.cyan	Cyan	Голубой	Cyan	Cian	Cyan	Cyjan	Цијан	Циан
+accent.azure	Azure	Лазурный	Azur	Azur	Azur	Lazurowy	Азурна	Небесний
+accent.blue	Blue	Синий	Blau	Azul	Bleu	Niebieski	Плава	Синій
+accent.violet	Violet	Фиолетовый	Violett	Violeta	Violet	Fioletowy	Виолетна	Фіолетовий
+accent.purple	Purple	Сиреневый	Purpur	Púrpura	Pourpre	Purpurowy	Пурпурна	Пурпуровий
+accent.orchid	Orchid	Лиловый	Orchidee	Orquídea	Orchidée	Orchidea	Орхидеја	Орхідея
+accent.magenta	Magenta	Пурпурный	Magenta	Magenta	Magenta	Magenta	Магента	Маджента
+accent.pink	Pink	Розовый	Pink	Rosa	Rose	Różowy	Роза	Рожевий
+accent.gray	Grey	Серый	Grau	Gris	Gris	Szary	Сива	Сірий
+accent.silver	Silver	Серебряный	Silber	Plateado	Argent	Srebrny	Сребрна	Срібний
+accent.slate	Slate	Сланцевый	Schiefer	Pizarra	Ardoise	Łupkowy	Шкриљац	Сланцевий
+accent.white	White	Белый	Weiß	Blanco	Blanc	Biały	Бела	Білий
+accent.black	Black	Чёрный	Schwarz	Negro	Noir	Czarny	Црна	Чорний
+accent.crimson	Crimson	Малиновый	Karmesinrot	Carmesí	Cramoisi	Karmazynowy	Гримизна	Малиновий
+accent.gold	Gold	Золотой	Gold	Dorado	Or	Złoty	Златна	Золотий
+accent.mint	Mint	Мятный	Minze	Menta	Menthe	Miętowy	Мента	М'ятний
+accent.sky	Sky	Небесный	Himmelblau	Celeste	Ciel	Niebieski nieba	Небеска	Небесний
+accent.indigo	Indigo	Индиго	Indigo	Índigo	Indigo	Indygo	Индиго	Індиго
+accent.rose	Rose	Алый	Rose	Rosa oscuro	Rose foncé	Różany	Ружа	Червоно-рожевий
+accent.coral	Coral	Коралловый	Koralle	Coral	Corail	Koralowy	Корална	Кораловий
+hint.openSection	OK — open	OK — открыть	OK — öffnen	OK — abrir	OK — ouvrir	OK — otwórz	OK — отвори	OK — відкрити
+hint.pickOption	OK — select	OK — выбрать	OK — wählen	OK — elegir	OK — choisir	OK — wybierz	OK — изабери	OK — вибрати
+hint.changeValue	OK — change, ◀ — sections	OK — изменить, ◀ — разделы	OK — ändern, ◀ — Abschnitte	OK — cambiar, ◀ — secciones	OK — modifier, ◀ — sections	OK — zmień, ◀ — sekcje	OK — промени, ◀ — одељци	OK — змінити, ◀ — розділи
+hint.scroll	▲ ▼ — scroll	▲ ▼ — прокрутка	▲ ▼ — blättern	▲ ▼ — desplazar	▲ ▼ — défiler	▲ ▼ — przewijaj	▲ ▼ — померај	▲ ▼ — прокрутка
+hint.back	Back — go back	Back — назад	Back — zurück	Back — atrás	Back — retour	Back — wstecz	Back — назад	Back — назад
+info.app	Application	Приложение	Anwendung	Aplicación	Application	Aplikacja	Апликација	Застосунок
+info.version	Version	Версия	Version	Versión	Version	Wersja	Верзија	Версія

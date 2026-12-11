@@ -1,0 +1,16 @@
+{
+  "id": "webocu.shades",
+  "version": "@VERSION@",
+  "vendor": "etix",
+  "type": "native",
+  "main": "webocu-shades",
+  "title": "WebOCU Shades",
+  "appDescription": "Dimming and tint over any app",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#303030",
+  "defaultWindowType": "floating",
+  "transparent": true,
+  "noSplashOnLaunch": true,
+  "spinnerOnLaunch": false
+}

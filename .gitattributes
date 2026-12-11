@@ -1,0 +1,11 @@
+# Normalise line endings: the scripts run on the TV and in Linux containers, where a CR at the end of
+# a line breaks commands.
+* text=auto eol=lf
+
+# Binary files: no diffs, no conversions.
+*.png binary
+*.gif binary
+*.ico binary
+*.so binary
+*.ipk binary
+*.zip binary

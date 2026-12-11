@@ -1,0 +1,6 @@
+# The TV build: hardware floating point (VFP/NEON, every webOS TV has them) with the soft-float calling
+# convention of the TV's libraries ("softfp"). The target's own +soft-float turns every float operation
+# into a library call: baking the panel, the icons and the text then took about two seconds at start.
+# rustc warns that toggling soft-float is being phased out; tools/Dockerfile pins the toolchain.
+[target.armv7-unknown-linux-gnueabi]
+rustflags = ["-C", "target-cpu=cortex-a9", "-C", "target-feature=-soft-float"]

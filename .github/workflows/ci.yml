@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: make check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The build image (webosbrew NDK, Rust, SDL dev libraries), SDL-webOS, then rustfmt, clippy,
+      # the unit tests, the ARM binary and the ipk, all in Docker.
+      - name: Lint, tests, ARM build, ipk
+        run: make check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: webocu.shades-ipk
+          path: dist/*.ipk
+          if-no-files-found: error

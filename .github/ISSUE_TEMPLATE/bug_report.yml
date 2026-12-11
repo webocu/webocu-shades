@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: The panel's header (WebOCU Shades x.y.z), or the release you installed.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: tv
+    attributes:
+      label: TV model and webOS version
+      placeholder: "model, webOS 6.x"
+    validations:
+      required: true
+  - type: dropdown
+    id: access
+    attributes:
+      label: How is the app installed
+      options:
+        - Developer Mode
+        - Rooted (webosbrew / Homebrew Channel)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The app's log (`make tv-log TV=<ip>`, or `/tmp/webocu-shades.log` in the app's jail). Remove addresses, keys and passwords first.
+      render: text
