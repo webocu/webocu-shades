@@ -53,6 +53,7 @@ toast.windowType	Applies after Shades restarts	Применится после �
 toast.autostartOn	Shades starts with the TV	Shades запускается вместе с ТВ	Shades startet mit dem Fernseher	Shades se inicia con el TV	Shades démarre avec le téléviseur	Shades uruchamia się z telewizorem	Shades се покреће са ТВ-ом	Shades запускається разом із ТВ
 toast.autostartOff	Autostart off	Автозапуск выключен	Autostart aus	Inicio automático desactivado	Démarrage auto désactivé	Autostart wyłączony	Аутостарт искључен	Автозапуск вимкнено
 toast.scheduleOn	On at {from}, off at {to}	Включится в {from}, выключится в {to}	Ein um {from}, aus um {to}	Se activa a las {from}, se desactiva a las {to}	Activé à {from}, désactivé à {to}	Włączy się o {from}, wyłączy o {to}	Укључује се у {from}, искључује у {to}	Увімкнеться о {from}, вимкнеться о {to}
+toast.reset	Settings reset	Настройки сброшены	Einstellungen zurückgesetzt	Ajustes restablecidos	Réglages réinitialisés	Ustawienia wyzerowane	Подешавања враћена	Налаштування скинуто
 section.common	General	Общие	Allgemein	General	Général	Ogólne	Опште	Загальні
 section.common.short	General	Общие	Allgemein	General	Général	Ogólne	Опште	Загальні
 section.look	Appearance	Внешний вид	Darstellung	Apariencia	Apparence	Wygląd	Изглед	Вигляд
@@ -100,6 +101,11 @@ app.effect.bottom	Slide from the bottom	Выезд снизу	Von unten gleiten	
 app.effect.fade	Fade	Плавно	Einblenden	Fundido	Fondu	Zanikanie	Бледење	Плавно
 app.effect.pop	Pop	Увеличение	Aufpoppen	Aparecer	Zoom	Powiększenie	Увећање	Збільшення
 app.effect.none	None	Без эффекта	Keiner	Ninguno	Aucun	Brak	Без ефекта	Без ефекту
+app.reset	Reset app settings	Сбросить настройки	App-Einstellungen zurücksetzen	Restablecer los ajustes	Réinitialiser les réglages	Zeruj ustawienia aplikacji	Врати подешавања апликације	Скинути налаштування
+app.reset.hint	Back to the defaults; the TV itself is not touched	Вернуть значения по умолчанию; телевизор не затрагивается	Zurück zu den Vorgaben; der Fernseher bleibt unberührt	Vuelta a los valores por defecto; el televisor no se toca	Retour aux valeurs par défaut ; le téléviseur n'est pas touché	Powrót do domyślnych; telewizor pozostaje nietknięty	Назад на подразумевано; телевизор се не дира	Назад до типових; телевізор не змінюється
+app.confirmReset	Reset the settings of this app?	Сбросить настройки приложения?	Die Einstellungen dieser App zurücksetzen?	¿Restablecer los ajustes de esta aplicación?	Réinitialiser les réglages de cette application ?	Wyzerować ustawienia tej aplikacji?	Вратити подешавања ове апликације?	Скинути налаштування цього застосунку?
+dialog.cancel	Cancel	Отмена	Abbrechen	Cancelar	Annuler	Anuluj	Одустани	Скасувати
+dialog.confirm	Confirm	Подтвердить	Bestätigen	Confirmar	Confirmer	Potwierdź	Потврди	Підтвердити
 lang.auto	TV settings	Настройки ТВ	TV-Einstellungen	Ajustes del TV	Paramètres du téléviseur	Ustawienia telewizora	Подешавања ТВ-а	Налаштування ТВ
 lang.en	English	English	English	English	English	English	English	English
 lang.ru	Русский	Русский	Русский	Русский	Русский	Русский	Русский	Русский

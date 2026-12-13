@@ -73,7 +73,7 @@ of the open one.
 
 | Section | Rows |
 |---|---|
-| General | Language: the TV's (the default) or English, Русский, Deutsch, Español, Français, Polski, Српски, Українська. App mode: Blacklist (the default: no layer while an app switched on in Applications is in the foreground) or Whitelist (the layer only while one is). Applications: Read the list again, then Live TV, the TV's inputs and the user apps, each with a switch, all off at first (a new app too) |
+| General | Language: the TV's (the default) or English, Русский, Deutsch, Español, Français, Polski, Српски, Українська. App mode: Blacklist (the default: no layer while an app switched on in Applications is in the foreground) or Whitelist (the layer only while one is). Applications: Read the list again, then Live TV, the TV's inputs and the user apps, each with a switch, all off at first (a new app too). Reset app settings: back to the defaults after a confirmation; Start with TV and the TV's own settings stay |
 | Appearance | Dark mode, Contrast theme (plain black or white, the focus in the accent), Accent colour (WebOCU Dock's 28; Amber by default), Transparency (0–70 %, as in WebOCU Settings: how much of the picture shows through the panel, the Settings window and the toast; the layer itself takes none), Entrance effect (as in WebOCU Dock: slide from the left (the default), the right, the top or the bottom, fade, pop, none) |
 | Tweaks | Window type (root): `defaultWindowType` in the installed `appinfo.json`: Popup, Overlay (the packaged one), Card, and Minimal, Home, System UI marked "danger!"; it applies when the app starts again, and reinstalling the ipk puts Overlay back. Corner delay: 0, 0.3, 0.5 (the default), 0.7, 1, 2 or 3 s. Restart check: how often Start with TV looks, Off, 1, 2, 3 (the default), 5 or 10 s |
 | About | the version, the author, the licence, what the app uses |
@@ -200,4 +200,4 @@ hidden; the Settings window (each section, the language and accent lists, Back t
 dark, light and contrast themes and in Russian;
 `autostart.sh` and `window-type.sh` against a made-up tree under busybox sh and dash.
 
-**On the TV:** checked by hand before 0.1.0 and 0.2.0 (webOS Hub, webOS TV Lite 7.4).
+**On the TV:** checked by hand before 0.1.0 and 0.2.1 (webOS Hub, webOS TV Lite 7.4).

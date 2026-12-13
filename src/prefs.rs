@@ -147,10 +147,17 @@ pub struct Palette {
     pub track_hot: Colour,
     pub knob: Colour,
     pub toast: Colour,
+    /// The dialog: what dims the window behind it, and its red Confirm.
+    pub scrim: Colour,
+    pub danger_bg: Colour,
+    pub danger_text: Colour,
     pub accent: Colour,
     pub dark: bool,
     pub contrast: bool,
 }
+
+/// The red of the dialog's Confirm, as webocu-dock's.
+pub const DANGER: Colour = [0xe0, 0x57, 0x4d, 255];
 
 const fn a(r: u8, g: u8, b: u8, alpha: f32) -> Colour {
     [r, g, b, (alpha * 255.0 + 0.5) as u8]
@@ -179,6 +186,9 @@ impl Palette {
                 track_hot: a(255, 255, 255, 0.32),
                 knob: w,
                 toast: a(5, 7, 11, 0.88),
+                scrim: a(3, 5, 8, 0.62),
+                danger_bg: a(224, 87, 77, 0.22),
+                danger_text: [0xff, 0xd9, 0xd5, 255],
                 accent,
                 dark,
                 contrast,
@@ -201,6 +211,9 @@ impl Palette {
                 track_hot: a(16, 22, 32, 0.34),
                 knob: w,
                 toast: a(247, 249, 252, 0.94),
+                scrim: a(16, 22, 32, 0.42),
+                danger_bg: a(224, 87, 77, 0.18),
+                danger_text: [0x7d, 0x1a, 0x12, 255],
                 accent,
                 dark,
                 contrast,
@@ -227,6 +240,9 @@ impl Palette {
                     track_hot: if dark { a(255, 255, 255, 0.7) } else { a(0, 0, 0, 0.75) },
                     knob: if dark { w } else { k },
                     toast: bg,
+                    scrim: if dark { a(0, 0, 0, 0.8) } else { a(255, 255, 255, 0.8) },
+                    danger_bg: [0x7d, 0x1a, 0x12, 255],
+                    danger_text: w,
                     accent,
                     dark,
                     contrast,
@@ -285,6 +301,19 @@ impl Prefs {
         if self.map.remove(key).is_some() {
             self.dirty = true;
         }
+    }
+
+    /// General -> Reset settings: everything back to the defaults, the app switches too. What stands
+    /// for the TV stays (the autostart link, the energy saving it reported), and so does "running",
+    /// so that the autostart daemon still knows the app was not closed by the user.
+    pub fn reset(&mut self) {
+        let keep: Vec<(String, Value)> = ["autostart", "eco", RUNNING]
+            .iter()
+            .filter_map(|k| self.map.get(*k).map(|v| (k.to_string(), v.clone())))
+            .collect();
+        self.map.clear();
+        self.map.extend(keep);
+        self.dirty = true;
     }
 
     /// The language to show: the chosen one, or for `auto` the TV's, asked once (`detect`) and kept
@@ -505,6 +534,25 @@ mod tests {
         assert_eq!(on_accent(accent_rgb("amber")), [16, 20, 28, 255]);
         assert_eq!(on_accent(accent_rgb("black")), [255; 4]);
         assert_eq!(on_accent(accent_rgb("indigo")), [255; 4]);
+    }
+
+    #[test]
+    fn reset_keeps_the_tv() {
+        let mut p = Prefs::load(None);
+        p.set("tint", "blue".into());
+        p.set("appCornerDelay", "2".into());
+        p.set_app_on("netflix", true);
+        p.set("autostart", true.into());
+        p.set("eco", "max".into());
+        p.set(RUNNING, true.into());
+        p.reset();
+        assert_eq!(p.choice("tint"), "amber");
+        assert_eq!(p.corner_ms(), 500.0);
+        assert!(!p.app_on("netflix"));
+        assert!(p.on("autostart"), "the link on the TV is still there");
+        assert_eq!(p.choice("eco"), "max");
+        assert_eq!(p.map.get(RUNNING), Some(&Value::Bool(true)));
+        assert!(p.dirty);
     }
 
     #[test]

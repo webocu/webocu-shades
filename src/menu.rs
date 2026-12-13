@@ -28,6 +28,8 @@ enum Row {
     Apps,
     /// Applications -> Read the list again.
     Refresh,
+    /// General -> Reset settings (asks first).
+    Reset,
     /// App `i` of the list, with its switch.
     App(usize),
     /// A line of About, or what stands for the list while there is none, by its index.
@@ -36,7 +38,7 @@ enum Row {
 
 use Row::*;
 
-static COMMON: &[Row] = &[Opt("appLanguage"), Opt("appMode"), Apps];
+static COMMON: &[Row] = &[Opt("appLanguage"), Opt("appMode"), Apps, Reset];
 static LOOK: &[Row] =
     &[Opt("appDarkMode"), Opt("appContrast"), Opt("appAccent"), Opt("appTransparency"), Opt("appEffect")];
 static TWEAKS: &[Row] = &[Opt("appWindowType"), Opt("appCornerDelay"), Opt("appWatchStep")];
@@ -73,6 +75,8 @@ pub enum Out {
     Refresh {
         asked: bool,
     },
+    /// General -> Reset settings: ask, then reset.
+    Reset,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -327,6 +331,7 @@ impl Menu {
                     Out::Refresh { asked: false }
                 }
                 Some(Item::Row(Refresh)) => Out::Refresh { asked: true },
+                Some(Item::Row(Reset)) => Out::Reset,
                 Some(Item::Row(App(i))) => {
                     let Some(app) = ctx.apps.get(i) else { return Out::None };
                     let on = !ctx.prefs.app_on(&app.id);
@@ -456,6 +461,7 @@ impl Menu {
             Group(k) => t(k).to_uppercase(),
             Apps => t("apps.title"),
             Refresh => t("apps.refresh"),
+            Reset => t("app.reset"),
             App(i) => ctx.apps.get(i).map(|a| a.title.clone()).unwrap_or_default(),
             Info(_) => String::new(),
         }
@@ -471,6 +477,7 @@ impl Menu {
             Item::Row(Opt(k)) if !opt(k).hint.is_empty() => t(opt(k).hint),
             Item::Row(Apps) => t("apps.hint"),
             Item::Row(Refresh) => t("apps.refresh.hint"),
+            Item::Row(Reset) => t("app.reset.hint"),
             Item::Row(App(_)) => t("apps.app.hint"),
             Item::Choice(..) => t("hint.pickOption") + &back,
             _ => t("hint.changeValue") + &back,
@@ -835,6 +842,19 @@ mod tests {
     }
 
     #[test]
+    fn reset_asks() {
+        let mut p = Prefs::load(None);
+        let mut c = ctx(&mut p);
+        let mut m = Menu::new(0.0);
+        m.key(MKey::Right, &mut c, 0.0);
+        for _ in 0..3 {
+            m.key(MKey::Down, &mut c, 0.0);
+        }
+        assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Reset, "the last row of General");
+        assert!(!c.prefs.dirty, "nothing yet: the dialog asks first");
+    }
+
+    #[test]
     fn app_mode_and_the_list() {
         let mut p = Prefs::load(None);
         let list = vec![
@@ -895,7 +915,7 @@ mod tests {
         assert!(!m.rail);
         assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Moved, "Language opens its list");
         assert_eq!(m.expanded, Some("appLanguage"));
-        assert_eq!(m.items(&c).len(), 3 + LANGUAGES.len(), "Language and its list, App mode, Applications");
+        assert_eq!(m.items(&c).len(), 4 + LANGUAGES.len(), "Language and its list, App mode, Applications, Reset");
         m.key(MKey::Down, &mut c, 0.0); // TV settings
         m.key(MKey::Down, &mut c, 0.0); // English
         m.key(MKey::Down, &mut c, 0.0); // Русский

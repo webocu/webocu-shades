@@ -5,8 +5,9 @@
 
 use crate::ease::{self, Glide};
 use crate::paint::{self, Colour, Layer, Rgba};
-use crate::prefs::Palette;
+use crate::prefs::{Palette, DANGER};
 use crate::sdl::{self, FRect, Renderer, Tex};
+use crate::strings::t;
 use crate::text::Fonts;
 use std::collections::HashMap;
 
@@ -40,6 +41,14 @@ pub struct Toast {
     shown: Glide,
 }
 
+/// A question with Cancel and a red Confirm, as webocu-dock's.
+pub struct Dialog {
+    pub text: String,
+    pub confirm: String,
+    pub on_confirm: bool,
+    pub opened: f32,
+}
+
 pub struct Ui {
     ren: *mut Renderer,
     fonts: Fonts,
@@ -60,6 +69,8 @@ pub struct Ui {
     tf: [f32; 5],
     /// The simulator's stand-in for the picture under the layer.
     pub backdrop: Option<Tex>,
+    /// The dialog's Cancel and Confirm where the last frame put them, for the pointer.
+    pub dialog_btns: Option<[FRect; 2]>,
 }
 
 fn tex(ren: *mut Renderer, img: &Rgba) -> Tex {
@@ -107,6 +118,7 @@ impl Ui {
             toast: None,
             tf: NO_TF,
             backdrop: None,
+            dialog_btns: None,
         }
     }
 
@@ -333,6 +345,57 @@ impl Ui {
                 self.toast = None;
             }
         }
+    }
+
+    /// The dialog over everything: a scrim, a box of 860px, Cancel and a red Confirm. It comes in
+    /// over 160 ms.
+    pub fn draw_dialog(&mut self, d: &Dialog, now: f32) {
+        let pal = self.pal;
+        let k = ((now - d.opened) / 160.0).clamp(0.0, 1.0);
+        self.fill(rect(0.0, 0.0, LAYOUT_W, LAYOUT_H), pal.scrim, k);
+        let (bw, px, lh) = (860.0, 38.0, 38.0 * 1.3);
+        let lines = self.wrap(&d.text, px, W400, bw - 120.0 - 2.0);
+        let (bpx, bh) = (30.0, (30.0f32 * 1.3 + 48.0).round());
+        let cancel = t("dialog.cancel");
+        let cw = (self.measure(&cancel, bpx, W400) + 80.0).max(260.0).ceil();
+        let fw = (self.measure(&d.confirm, bpx, W400) + 80.0).max(260.0).ceil();
+        let h = (57.0 + lines.len() as f32 * lh + 44.0 + bh + 45.0f32).round();
+        let (x, y) = (((LAYOUT_W - bw) / 2.0).round(), ((LAYOUT_H - h) / 2.0).round());
+        self.tf = [0.0, 0.0, 0.96 + 0.04 * ease::ease_out(k), x + bw / 2.0, y + h / 2.0];
+        // The panels are a little see-through; the dialog is not, so that the rows behind it do not
+        // show through its text.
+        let solid = [pal.panel2[0], pal.panel2[1], pal.panel2[2], 255];
+        self.rrect(rect(x, y, bw, h), 24.0, 0.0, solid, k);
+        self.panel_back(rect(x, y, bw, h), 24.0, k);
+        let base = self.baseline(px, W400, lh);
+        for (i, s) in lines.iter().enumerate() {
+            let w = self.measure(s, px, W400);
+            self.put(s, px, W400, x + (bw - w) / 2.0, y + 57.0 + i as f32 * lh + base, pal.text, k);
+        }
+        let by = y + 57.0 + lines.len() as f32 * lh + 44.0;
+        let mut bx = x + (bw - cw - 24.0 - fw) / 2.0;
+        let bb = self.baseline(bpx, W400, 30.0 * 1.3);
+        let mut btns = [rect(0.0, 0.0, 0.0, 0.0); 2];
+        for (i, (label, w)) in [(cancel.as_str(), cw), (d.confirm.as_str(), fw)].into_iter().enumerate() {
+            let b = rect(bx, by, w, bh);
+            let (bg, fg, ring) =
+                if i == 0 { (pal.hover, pal.text, pal.focus) } else { (pal.danger_bg, pal.danger_text, DANGER) };
+            self.rrect(b, 14.0, 0.0, bg, k);
+            let tw = self.measure(label, bpx, W400);
+            self.put(label, bpx, W400, bx + (w - tw) / 2.0, by + 24.0 + bb, fg, k);
+            if (i == 1) == d.on_confirm {
+                self.rrect(b, 14.0, 3.0, ring, k);
+            }
+            btns[i] = b;
+            bx += w + 24.0;
+        }
+        self.tf = NO_TF;
+        self.dialog_btns = Some(btns);
+    }
+
+    /// The dialog's button under the pointer: Some(false) Cancel, Some(true) Confirm.
+    pub fn dialog_hit(&self, x: f32, y: f32) -> Option<bool> {
+        self.dialog_btns?.iter().position(|r| contains(r, x, y)).map(|i| i == 1)
     }
 
     /// The balloon at the top of the screen, in the middle, and no further left than `min_x` (beside

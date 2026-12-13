@@ -59,7 +59,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use strings::{t, tf};
 use tv::{Fail, Msg, Source};
-use ui::{rect, Ui, LAYOUT_H, LAYOUT_W};
+use ui::{rect, Dialog, Ui, LAYOUT_H, LAYOUT_W};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// How long the first start waits for the TV's language (as the app, then as root); English after.
@@ -264,6 +264,8 @@ struct Main {
     /// When the start ring's time began.
     intro_at: f32,
     autostart_busy: bool,
+    /// General -> Reset settings asks here first; it has every key while it is up.
+    dialog: Option<Dialog>,
     refocus_at: Option<f32>,
     reshown_at: Option<f32>,
     /// The loop ends; `user_quit`: the user closed the app (✕), so the daemon leaves it closed.
@@ -562,6 +564,7 @@ impl Main {
         log!("panel closed ({why})");
         self.open = false;
         self.menu_open = false;
+        self.dialog = None;
         self.prebake_at = None;
         self.panel.held = false;
         self.dwell.disarm();
@@ -659,6 +662,16 @@ impl Main {
                 self.refresh_apps(asked);
                 self.dirty = true;
             }
+            Out::Reset => {
+                self.ui.dialog_btns = None;
+                self.dialog = Some(Dialog {
+                    text: t("app.confirmReset"),
+                    confirm: t("dialog.confirm"),
+                    on_confirm: false,
+                    opened: self.now(),
+                });
+                self.dirty = true;
+            }
             Out::WindowType(v) => {
                 log!("window type {v}");
                 self.spawn(move |s, tx| s.window_type(v, tx));
@@ -744,6 +757,9 @@ impl Main {
         if repeat && matches!(k, Key::Ok | Key::Back) {
             return;
         }
+        if self.dialog.is_some() {
+            return self.dialog_key(k);
+        }
         if self.menu_open {
             let mk = match k {
                 Key::Up => MKey::Up,
@@ -761,11 +777,47 @@ impl Main {
         self.act(act);
     }
 
+    /// The dialog's keys: ◀ Cancel, ▶ Confirm, OK takes the one in focus, Back cancels.
+    fn dialog_key(&mut self, k: Key) {
+        let Some(d) = &mut self.dialog else { return };
+        match k {
+            Key::Left => d.on_confirm = false,
+            Key::Right => d.on_confirm = true,
+            Key::Ok => {
+                let yes = d.on_confirm;
+                self.dialog = None;
+                if yes {
+                    self.reset();
+                }
+            }
+            Key::Back => self.dialog = None,
+            _ => {}
+        }
+        self.dirty = true;
+    }
+
+    /// General -> Reset settings, confirmed: the defaults, applied at once.
+    fn reset(&mut self) {
+        log!("settings reset");
+        self.prefs.reset();
+        self.apply_prefs();
+        self.layer_changed();
+        self.ui.toast(&t("toast.reset"), self.now());
+    }
+
     fn pointer_moved(&mut self, x: i32, y: i32) {
         let (x, y) = (x as f32, y as f32);
         self.pointer = (x, y);
         let now = self.now();
-        if self.menu_open {
+        if let Some(d) = &mut self.dialog {
+            self.last_input = now;
+            if let Some(yes) = self.ui.dialog_hit(x, y) {
+                if d.on_confirm != yes {
+                    d.on_confirm = yes;
+                    self.dirty = true;
+                }
+            }
+        } else if self.menu_open {
             self.last_input = now;
             let out = self.menu.pointer(x, y, false, &mut menu_ctx!(self), now);
             self.menu_out(out);
@@ -785,7 +837,16 @@ impl Main {
     fn click(&mut self, x: i32, y: i32) {
         let (x, y) = (x as f32, y as f32);
         self.pointer = (x, y);
-        if self.menu_open {
+        if self.dialog.is_some() {
+            self.last_input = self.now();
+            // A click on a button takes it; beside them it cancels.
+            let yes = self.ui.dialog_hit(x, y);
+            self.dialog = None;
+            if yes == Some(true) {
+                self.reset();
+            }
+            self.dirty = true;
+        } else if self.menu_open {
             let now = self.now();
             self.last_input = now;
             let out = self.menu.pointer(x, y, true, &mut menu_ctx!(self), now);
@@ -925,6 +986,10 @@ impl Main {
             let tv = TvState { autostart_busy: self.autostart_busy, eco_known: self.eco_known };
             self.panel.draw(&mut self.ui, &self.prefs, now, tv);
         }
+        if let Some(d) = &self.dialog {
+            self.ui.opacity = 1.0;
+            self.ui.draw_dialog(d, now);
+        }
         let min_x = if self.open && !self.menu_open { self.panel.right() + 24.0 } else { 0.0 };
         self.ui.draw_toast(now, min_x);
     }
@@ -943,8 +1008,9 @@ impl Main {
     fn animating(&self, now: f32) -> bool {
         let resting = !self.open && self.dwell.progress(now).is_some();
         let opening = if self.menu_open { self.menu.animating(now) } else { self.open && self.panel.animating(now) };
+        let asking = self.dialog.as_ref().is_some_and(|d| now - d.opened < 160.0);
         let intro = intro_ring(now - self.intro_at).is_some();
-        !self.dark && (opening || self.ui.toast_animating(now) || resting || intro)
+        !self.dark && (opening || asking || self.ui.toast_animating(now) || resting || intro)
     }
 
     fn idle_at(&self) -> Option<f32> {
@@ -1364,6 +1430,7 @@ fn main() {
         // Before the shots' clock: their start ring is gone unless a key (I) asks for it.
         intro_at: if shot { -1e9 } else { 0.0 },
         autostart_busy: false,
+        dialog: None,
         refocus_at: None,
         reshown_at: None,
         quit: false,

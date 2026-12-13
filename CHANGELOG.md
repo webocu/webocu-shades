@@ -6,9 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-13
+## [0.2.1] - 2026-12-13
 
 ### Added
+
+- Settings → General → Reset app settings, with a confirmation, as in WebOCU Dock. Everything goes
+  back to the defaults, the app switches too; Start with TV and the TV's own settings stay.
 
 - Settings → Appearance → Entrance effect, as in WebOCU Dock: slide from the left (the default), the
   right, the top or the bottom, fade, pop, none.
@@ -72,6 +75,6 @@ The first version: a dimming and tint layer over any app, with a panel in the to
   ares-setup-device profile, in the project's own Docker volume. The `tv-*` targets need no `TV=`
   after that. `make tv-list` and `make tv-remove` show and forget bound TVs.
 
-[Unreleased]: https://github.com/webocu/webocu-shades/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/webocu/webocu-shades/compare/v0.1.0...v0.2.0
+[Unreleased]: https://github.com/webocu/webocu-shades/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/webocu/webocu-shades/compare/v0.1.0...v0.2.1
 [0.1.0]: https://github.com/webocu/webocu-shades/releases/tag/v0.1.0
