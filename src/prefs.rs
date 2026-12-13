@@ -49,6 +49,12 @@ pub const EFFECTS: &[&str] = &["edge", "opposite", "top", "bottom", "fade", "pop
 /// the same list). The row shows what appinfo.json says, not a stored value.
 pub const WINDOW_TYPES: &[&str] = &["popup", "overlay", "card", "minimal", "home", "system_ui"];
 
+/// Appearance -> Hide the panel after, seconds without a key.
+pub const AUTO_HIDE: &[&str] = &["3", "5", "10", "20", "30", "60"];
+
+/// The schedule turned the layer off (End): Start may turn it on again. A hand on ⏻ clears it.
+pub const OFF_BY_SCHEDULE: &str = "offBySchedule";
+
 /// Tweaks -> Corner delay, seconds.
 pub const CORNER_DELAYS: &[&str] = &["0", "0.3", "0.5", "0.7", "1", "2", "3"];
 
@@ -83,6 +89,7 @@ pub static OPTS: &[Opt] = &[
     opt!("appAccent", "app.accent", "app.accent.hint", Choice(ACCENT_NAMES, "amber", "accent")),
     opt!("appTransparency", "app.transparency", "app.transparency.hint", Slider(0, 70, 5, 0)),
     opt!("appEffect", "app.effect", "app.effect.hint", Choice(EFFECTS, "edge", "app.effect")),
+    opt!("appAutoHide", "app.autoHide", "app.autoHide.hint", Choice(AUTO_HIDE, "20", "#sec")),
     opt!(
         "appWindowType",
         "tweaks.windowType",
@@ -342,6 +349,11 @@ impl Prefs {
         code
     }
 
+    /// A flag kept beside the options (not one of them): false when it is not there.
+    pub fn map_bool(&self, key: &str) -> bool {
+        self.map.get(key).and_then(Value::as_bool).unwrap_or(false)
+    }
+
     pub fn on(&self, key: &str) -> bool {
         let Toggle(def) = opt(key).kind else { panic!("{key} is no toggle") };
         self.map.get(key).and_then(Value::as_bool).unwrap_or(def)
@@ -376,6 +388,11 @@ impl Prefs {
     /// Whether any app is switched on.
     pub fn any_app_on(&self) -> bool {
         self.map.iter().any(|(k, v)| k.starts_with("app:") && v.as_bool() == Some(true))
+    }
+
+    /// Appearance -> Hide the panel after, milliseconds.
+    pub fn auto_hide_ms(&self) -> f32 {
+        self.choice("appAutoHide").parse::<f32>().unwrap_or(20.0) * 1000.0
     }
 
     /// Tweaks -> Corner delay, milliseconds.

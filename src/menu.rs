@@ -39,8 +39,14 @@ enum Row {
 use Row::*;
 
 static COMMON: &[Row] = &[Opt("appLanguage"), Opt("appMode"), Apps, Reset];
-static LOOK: &[Row] =
-    &[Opt("appDarkMode"), Opt("appContrast"), Opt("appAccent"), Opt("appTransparency"), Opt("appEffect")];
+static LOOK: &[Row] = &[
+    Opt("appDarkMode"),
+    Opt("appContrast"),
+    Opt("appAccent"),
+    Opt("appTransparency"),
+    Opt("appEffect"),
+    Opt("appAutoHide"),
+];
 static TWEAKS: &[Row] = &[Opt("appWindowType"), Opt("appCornerDelay"), Opt("appWatchStep")];
 
 /// The rail: id and glyph; titles, short labels and subtitles are `section.<id>[.short|.sub]`.
@@ -1043,7 +1049,9 @@ mod tests {
         assert_eq!(Menu::value_label("appEffect", "top"), "Slide from the top");
         assert_eq!(Menu::value_label("appWindowType", "system_ui"), "System UI (danger!)");
         assert_eq!(Menu::value_label("appCornerDelay", "0.7"), "0.7 s");
-        for key in ["appLanguage", "appAccent", "appEffect", "appWindowType", "appCornerDelay", "appWatchStep"] {
+        for key in
+            ["appLanguage", "appAccent", "appEffect", "appAutoHide", "appWindowType", "appCornerDelay", "appWatchStep"]
+        {
             let Kind::Choice(values, ..) = opt(key).kind else { panic!("{key}") };
             for v in values {
                 let s = Menu::value_label(key, v);

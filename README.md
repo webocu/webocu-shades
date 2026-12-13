@@ -41,7 +41,7 @@ On a rooted TV `make tv-install` installs it over ssh, once `make tv-add TV=<ip>
 
 Launching the app shows the layer and the panel. At every start (the autostart too) a ring shows in the
 top-left corner at once and shrinks into it: that is where the panel lives. The panel hides after
-Back, a click beside it, or 15 s without a key; the layer stays. It comes back when:
+Back, a click beside it, or 20 s without a key (Settings → Appearance → Hide the panel after); the layer stays. It comes back when:
 
 - the pointer rests in the top-left corner of the screen for 0.5 s (Settings → Tweaks → Corner delay;
   a ring grows there while it waits), or clicks there;
@@ -57,7 +57,7 @@ Back, a click beside it, or 15 s without a key; the layer stays. It comes back w
 | Tint | None, Warm, Amber, Orange, Red, Crimson, Rose, Magenta, Purple, Blue, Cyan, Teal, Green, Lime, Yellow, Sepia |
 | Tint strength | 0–80 % |
 | Eco mode | the TV's own energy saving: Off, Minimum, Medium, Maximum. The tile shows what the TV says (read when the panel opens, faint until it answers; Auto on firmwares that have it) and ◀ ▶ set it on the TV at once, whether the layer is on or not; nothing is put back |
-| Schedule | the layer on at Start and off at End, every day (21:00–07:00 by default). A hand on ⏻ wins until the next boundary |
+| Schedule | the layer off at End and back on at Start, every day (21:00–07:00 by default). A hand on ⏻ wins until the next boundary. If the layer was switched off with ⏻, Start only shows a toast and leaves it off, and the app's start never turns it on: the app can run just for the corner |
 | Start with TV | root: the app opens at boot (without the panel), and again if it ends while the user had not closed it |
 | Start, End | the schedule's times, 15-minute steps |
 
@@ -74,7 +74,7 @@ of the open one.
 | Section | Rows |
 |---|---|
 | General | Language: the TV's (the default) or English, Русский, Deutsch, Español, Français, Polski, Српски, Українська. App mode: Blacklist (the default: no layer while an app switched on in Applications is in the foreground) or Whitelist (the layer only while one is). Applications: Read the list again, then Live TV, the TV's inputs and the user apps, each with a switch, all off at first (a new app too). Reset app settings: back to the defaults after a confirmation; Start with TV and the TV's own settings stay |
-| Appearance | Dark mode, Contrast theme (plain black or white, the focus in the accent), Accent colour (WebOCU Dock's 28; Amber by default), Transparency (0–70 %, as in WebOCU Settings: how much of the picture shows through the panel, the Settings window and the toast; the layer itself takes none), Entrance effect (as in WebOCU Dock: slide from the left (the default), the right, the top or the bottom, fade, pop, none) |
+| Appearance | Dark mode, Contrast theme (plain black or white, the focus in the accent), Accent colour (WebOCU Dock's 28; Amber by default), Transparency (0–70 %, as in WebOCU Settings: how much of the picture shows through the panel, the Settings window and the toast; the layer itself takes none), Entrance effect (as in WebOCU Dock: slide from the left (the default), the right, the top or the bottom, fade, pop, none), Hide the panel after (3, 5, 10, 20 (the default), 30 or 60 s without a key; the Settings window stays open until it is closed) |
 | Tweaks | Window type (root): `defaultWindowType` in the installed `appinfo.json`: Popup, Overlay (the packaged one), Card, and Minimal, Home, System UI marked "danger!"; it applies when the app starts again, and reinstalling the ipk puts Overlay back. Corner delay: 0, 0.3, 0.5 (the default), 0.7, 1, 2 or 3 s. Restart check: how often Start with TV looks, Off, 1, 2, 3 (the default), 5 or 10 s |
 | About | the version, the author, the licence, what the app uses |
 
@@ -83,7 +83,7 @@ rail ▲ ▼ pick a section, ▶ or OK go into it; in a section ▲ ▼ move, OK
 list (OK on a value picks it) or takes a slider (◀ ▶ move it, OK or Back let go), ◀ or Back go back
 to the rail, and Back on the rail returns to the
 panel. Pointer: hover, click, the wheel scrolls; a click beside the window closes it and the panel.
-15 s without input closes both, as it closes the panel, so the remote goes back to the app below.
+The Settings window does not close by itself; Back or a click beside it does.
 
 ## How it works
 
@@ -200,4 +200,4 @@ hidden; the Settings window (each section, the language and accent lists, Back t
 dark, light and contrast themes and in Russian;
 `autostart.sh` and `window-type.sh` against a made-up tree under busybox sh and dash.
 
-**On the TV:** checked by hand before 0.1.0 and 0.2.1 (webOS Hub, webOS TV Lite 7.4).
+**On the TV:** checked by hand before 0.1.0, and the 0.2 builds on a webOS Hub (webOS TV Lite 7.4).

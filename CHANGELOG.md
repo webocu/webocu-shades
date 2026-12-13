@@ -6,22 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.2.1] - 2026-12-13
+## [0.2.2] - 2026-12-13
 
 ### Added
 
-- Settings → General → Reset app settings, with a confirmation, as in WebOCU Dock. Everything goes
-  back to the defaults, the app switches too; Start with TV and the TV's own settings stay.
-
-- Settings → Appearance → Entrance effect, as in WebOCU Dock: slide from the left (the default), the
-  right, the top or the bottom, fade, pop, none.
-- Settings → Tweaks → Window type (root): writes `defaultWindowType` into the installed
-  `appinfo.json` (`pkg/scripts/window-type.sh`): Popup, Overlay, Card, Minimal, Home, System UI.
-  The app reads it at start; the `windowType` launch param still wins.
 - Settings → General → App mode: Blacklist (the default) or Whitelist, and General → Applications:
   Read the list again, Live TV, the TV's inputs and the user apps with a switch each (all off at
   first). In a blacklist the layer goes away over the apps switched on; in a whitelist it shows only
   over them. The foreground app is asked for every 2 s while the mode can matter.
+- Settings → General → Reset app settings, with a confirmation, as in WebOCU Dock. Everything goes
+  back to the defaults, the app switches too; Start with TV and the TV's own settings stay.
+- Settings → Appearance → Entrance effect, as in WebOCU Dock: slide from the left (the default), the
+  right, the top or the bottom, fade, pop, none.
+- Settings → Appearance → Hide the panel after: 3, 5, 10, 20, 30 or 60 s without a key (20 by
+  default; was a fixed 15 s).
+- Settings → Tweaks → Window type (root): writes `defaultWindowType` into the installed
+  `appinfo.json` (`pkg/scripts/window-type.sh`): Popup, Overlay, Card, Minimal, Home, System UI.
+  The app reads it at start; the `windowType` launch param still wins.
 - Settings → Tweaks → Corner delay: 0, 0.3, 0.5, 0.7, 1, 2 or 3 s.
 - Settings → Tweaks → Restart check: how often Start with TV looks for the app, Off, 1, 2, 3, 5 or
   10 s.
@@ -31,6 +32,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The window is an overlay (`"defaultWindowType": "overlay"`; was floating).
 - The panel opens with the focus on ⏻ (was the preset); back from Settings it stays on ⚙.
 - The corner opens the panel after 0.5 s by default (was 2 s); the panel's hint shows the delay set.
+- The Settings window no longer closes by itself after 15 s.
+- The schedule turns the layer back on at Start only if it turned it off itself. When the layer was
+  switched off with ⏻, Start shows a toast and leaves it off, and the first check after the app starts
+  never turns it on. So with Start with TV the app can run with the layer off, just for the corner.
 - Start with TV looks every 3 s (was 30 s): the TV closes background apps when a full-screen app
   starts, and the app is back within seconds. `status` puts a newer daemon script in place of an older
   copy.
@@ -75,6 +80,6 @@ The first version: a dimming and tint layer over any app, with a panel in the to
   ares-setup-device profile, in the project's own Docker volume. The `tv-*` targets need no `TV=`
   after that. `make tv-list` and `make tv-remove` show and forget bound TVs.
 
-[Unreleased]: https://github.com/webocu/webocu-shades/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/webocu/webocu-shades/compare/v0.1.0...v0.2.1
+[Unreleased]: https://github.com/webocu/webocu-shades/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/webocu/webocu-shades/compare/v0.1.0...v0.2.2
 [0.1.0]: https://github.com/webocu/webocu-shades/releases/tag/v0.1.0

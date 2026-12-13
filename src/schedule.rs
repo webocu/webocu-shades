@@ -1,7 +1,11 @@
-//! The schedule: the layer comes on at Start and goes off at End, every day (a window may run past
-//! midnight, 21:00–07:00). The schedule acts only when a boundary is crossed, and when it is first
-//! checked (at start, or when it is switched on): a hand that turns the layer on or off in between wins
-//! until the next boundary.
+//! The schedule: the layer goes off at End and comes back at Start, every day (a window may run past
+//! midnight, 21:00–07:00). It acts only when a boundary is crossed, and when it is first checked (at
+//! start, or when it is switched on): a hand that turns the layer on or off in between wins until the
+//! next boundary.
+//!
+//! The schedule only turns the layer back on if it was the one that turned it off. When the user
+//! switched it off with ⏻, Start shows a toast and leaves it off, so the app can run just for the
+//! corner. And the first check never turns the layer on: the app starts as it was left.
 
 /// Whether `minute` (since midnight) lies in the window [from, to); an empty window (from = to) holds
 /// nothing.
@@ -10,6 +14,28 @@ pub fn inside(minute: u32, from: u32, to: u32) -> bool {
         std::cmp::Ordering::Less => minute >= from && minute < to,
         std::cmp::Ordering::Greater => minute >= from || minute < to,
         std::cmp::Ordering::Equal => false,
+    }
+}
+
+/// What a check does to the layer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Keep,
+    TurnOn,
+    TurnOff,
+    /// Start came while the user had the layer off: a toast, nothing else.
+    Remind,
+}
+
+/// The step for a check that says `inside` (the window), given the layer (`on`), whether the
+/// schedule turned it off itself, and whether this is the first check.
+pub fn step(inside: bool, first: bool, on: bool, off_by_schedule: bool) -> Step {
+    match (inside, on) {
+        (false, true) => Step::TurnOff,
+        (false, false) | (true, true) => Step::Keep,
+        (true, false) if first => Step::Keep,
+        (true, false) if off_by_schedule => Step::TurnOn,
+        (true, false) => Step::Remind,
     }
 }
 
@@ -24,6 +50,11 @@ impl Schedule {
     /// changed).
     pub fn reset(&mut self) {
         self.last = None;
+    }
+
+    /// The next check is the first one.
+    pub fn first(&self) -> bool {
+        self.last.is_none()
     }
 
     /// What the layer should become now: Some(on) at the first check and when a boundary was crossed
@@ -72,5 +103,16 @@ mod tests {
         assert_eq!(s.check(true, 22 * H, from, to), Some(true), "on again: set at once");
         s.reset();
         assert_eq!(s.check(true, 22 * H, from, to), Some(true), "after a reset, set again");
+    }
+
+    #[test]
+    fn steps() {
+        assert_eq!(step(false, false, true, false), Step::TurnOff, "End");
+        assert_eq!(step(false, true, true, false), Step::TurnOff, "outside at start: off");
+        assert_eq!(step(true, false, false, true), Step::TurnOn, "Start after the schedule's own End");
+        assert_eq!(step(true, false, false, false), Step::Remind, "Start, the user had it off");
+        assert_eq!(step(true, true, false, true), Step::Keep, "the first check never turns it on");
+        assert_eq!(step(true, false, true, false), Step::Keep);
+        assert_eq!(step(false, false, false, false), Step::Keep);
     }
 }

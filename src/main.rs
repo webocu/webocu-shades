@@ -49,8 +49,8 @@ use corner::Dwell;
 use ident::Ident;
 use menu::{MKey, Menu, Out};
 use panel::{Act, Key, Panel, TvState};
-use prefs::{Prefs, RUNNING};
-use schedule::Schedule;
+use prefs::{Prefs, OFF_BY_SCHEDULE, RUNNING};
+use schedule::{Schedule, Step};
 use serde_json::Value;
 use std::ffi::CString;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -64,8 +64,6 @@ use ui::{rect, Dialog, Ui, LAYOUT_H, LAYOUT_W};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// How long the first start waits for the TV's language (as the app, then as root); English after.
 const LOCALE_BUDGET: Duration = Duration::from_millis(1500);
-/// The panel closes after this long without a key or the pointer.
-const IDLE_MS: f32 = 15_000.0;
 /// The schedule looks at the clock this often.
 const SCHEDULE_MS: f32 = 30_000.0;
 /// Eco is written to the TV this long after it stops changing (◀ ▶ held down).
@@ -503,11 +501,28 @@ impl Main {
         self.schedule_at = self.now() + SCHEDULE_MS;
         let p = &self.prefs;
         let (enabled, from, to) = (p.on("schedule"), p.num("from") as u32, p.num("to") as u32);
-        if let Some(on) = self.schedule.check(enabled, clock::now(self.offset), from, to) {
-            if on != self.prefs.on("on") {
-                log!("schedule: layer {}", if on { "on" } else { "off" });
-                self.prefs.set("on", on.into());
+        let first = self.schedule.first();
+        let Some(inside) = self.schedule.check(enabled, clock::now(self.offset), from, to) else { return };
+        let by_schedule = self.prefs.map_bool(OFF_BY_SCHEDULE);
+        match schedule::step(inside, first, self.prefs.on("on"), by_schedule) {
+            Step::Keep => {}
+            Step::TurnOn => {
+                log!("schedule: layer on");
+                self.prefs.set("on", true.into());
+                self.prefs.remove(OFF_BY_SCHEDULE);
                 self.layer_changed();
+            }
+            Step::TurnOff => {
+                log!("schedule: layer off");
+                self.prefs.set("on", false.into());
+                self.prefs.set(OFF_BY_SCHEDULE, true.into());
+                self.layer_changed();
+            }
+            Step::Remind => {
+                log!("schedule: Start, the layer was switched off by hand");
+                let time = clock::hhmm(self.prefs.num("from"));
+                self.ui.toast(&tf("toast.scheduleOff", &[("time", &time)]), self.now());
+                self.dirty = true;
             }
         }
     }
@@ -654,6 +669,8 @@ impl Main {
             Out::Close => {
                 log!("settings closed");
                 self.menu_open = false;
+                // The panel's own wait starts again from here.
+                self.last_input = self.now();
                 self.panel.open_on(self.now(), panel::Item::Settings);
                 self.dirty = true;
             }
@@ -688,9 +705,14 @@ impl Main {
             Act::Look => {
                 // A new look is for seeing: the layer comes on.
                 self.prefs.set("on", true.into());
+                self.prefs.remove(OFF_BY_SCHEDULE);
                 self.layer_changed();
             }
-            Act::Power => self.layer_changed(),
+            Act::Power => {
+                // A hand on ⏻: the schedule no longer turns the layer back on by itself.
+                self.prefs.remove(OFF_BY_SCHEDULE);
+                self.layer_changed();
+            }
             Act::Eco => {
                 self.eco_at = Some(self.now() + ECO_MS);
                 self.schedule_save();
@@ -1013,8 +1035,10 @@ impl Main {
         !self.dark && (opening || asking || self.ui.toast_animating(now) || resting || intro)
     }
 
+    /// When the panel hides for want of a key (Appearance -> Hide the panel after). The Settings
+    /// window stays until it is closed.
     fn idle_at(&self) -> Option<f32> {
-        self.open.then_some(self.last_input + IDLE_MS)
+        (self.open && !self.menu_open).then_some(self.last_input + self.prefs.auto_hide_ms())
     }
 
     fn timers(&mut self, now: f32) {
