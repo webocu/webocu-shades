@@ -42,6 +42,20 @@ pub const LANGUAGES: &[&str] = &["auto", "en", "ru", "de", "es", "fr", "pl", "sr
 /// The TV's energy saving levels the panel's Eco tile steps through.
 pub const ECO: &[&str] = &["off", "min", "med", "max"];
 
+/// The panel's entrance, as webocu-dock's.
+pub const EFFECTS: &[&str] = &["edge", "opposite", "top", "bottom", "fade", "pop", "none"];
+
+/// Tweaks -> Window type: the values of appinfo.json's defaultWindowType (scripts/window-type.sh has
+/// the same list). The row shows what appinfo.json says, not a stored value.
+pub const WINDOW_TYPES: &[&str] = &["popup", "overlay", "card", "minimal", "home", "system_ui"];
+
+/// Tweaks -> Corner delay, seconds.
+pub const CORNER_DELAYS: &[&str] = &["0", "0.3", "0.5", "0.7", "1", "2", "3"];
+
+/// Tweaks -> Restart check: how often the autostart daemon looks (seconds, or off). The daemon reads
+/// "appWatchStep" from the settings file itself (scripts/autostart.sh has the same list and default).
+pub const WATCH_STEPS: &[&str] = &["off", "1", "2", "3", "5", "10"];
+
 /// Where Prefs::language keeps the TV's language it found.
 const TV_LANGUAGE: &str = "tvLanguage";
 /// false once the user closed the app (✕): the autostart daemon then leaves it closed.
@@ -63,10 +77,20 @@ pub static OPTS: &[Opt] = &[
     opt!("autostart", Toggle(false)),
     // Settings (the window behind the panel's ⚙), as in webocu-dock.
     opt!("appLanguage", "app.language", "app.language.hint", Choice(LANGUAGES, "auto", "lang")),
+    opt!("appMode", "app.mode", "app.mode.hint", Choice(&["black", "white"], "black", "app.mode")),
     opt!("appDarkMode", "app.darkMode", "app.darkMode.hint", Toggle(true)),
     opt!("appContrast", "app.contrast", "app.contrast.hint", Toggle(false)),
     opt!("appAccent", "app.accent", "app.accent.hint", Choice(ACCENT_NAMES, "amber", "accent")),
     opt!("appTransparency", "app.transparency", "app.transparency.hint", Slider(0, 70, 5, 0)),
+    opt!("appEffect", "app.effect", "app.effect.hint", Choice(EFFECTS, "edge", "app.effect")),
+    opt!(
+        "appWindowType",
+        "tweaks.windowType",
+        "tweaks.windowType.hint",
+        Choice(WINDOW_TYPES, "overlay", "tweaks.windowType")
+    ),
+    opt!("appCornerDelay", "tweaks.cornerDelay", "tweaks.cornerDelay.hint", Choice(CORNER_DELAYS, "0.5", "#sec")),
+    opt!("appWatchStep", "tweaks.watchStep", "tweaks.watchStep.hint", Choice(WATCH_STEPS, "3", "#sec")),
 ];
 
 pub fn opt(key: &str) -> &'static Opt {
@@ -311,6 +335,25 @@ impl Prefs {
     }
 
     /// The theme's colours (Settings → Appearance).
+    /// General -> Applications: whether app `id` is switched on (off until switched, a new app too).
+    pub fn app_on(&self, id: &str) -> bool {
+        self.map.get(&format!("app:{id}")).and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_app_on(&mut self, id: &str, on: bool) {
+        self.set(&format!("app:{id}"), Value::Bool(on));
+    }
+
+    /// Whether any app is switched on.
+    pub fn any_app_on(&self) -> bool {
+        self.map.iter().any(|(k, v)| k.starts_with("app:") && v.as_bool() == Some(true))
+    }
+
+    /// Tweaks -> Corner delay, milliseconds.
+    pub fn corner_ms(&self) -> f32 {
+        self.choice("appCornerDelay").parse::<f32>().unwrap_or(0.5) * 1000.0
+    }
+
     pub fn palette(&self) -> Palette {
         Palette::new(self.on("appDarkMode"), self.on("appContrast"), accent_rgb(self.choice("appAccent")))
     }
@@ -388,6 +431,17 @@ mod tests {
         assert_eq!(p.num("strength"), 10, "snapped to a step");
         p.set("tint", "beige".into());
         assert_eq!(p.choice("tint"), "amber", "an unknown value is the default");
+        assert_eq!((p.choice("appEffect"), p.corner_ms()), ("edge", 500.0));
+        p.set("appCornerDelay", "0".into());
+        assert_eq!(p.corner_ms(), 0.0);
+        p.set("appCornerDelay", "2".into());
+        assert_eq!(p.corner_ms(), 2000.0);
+        assert_eq!(p.choice("appMode"), "black");
+        assert!(!p.app_on("netflix") && !p.any_app_on(), "every app off at first");
+        p.set_app_on("netflix", true);
+        assert!(p.app_on("netflix") && p.any_app_on());
+        p.set_app_on("netflix", false);
+        assert!(!p.any_app_on());
         for o in OPTS {
             match o.kind {
                 Choice(values, def, _) => assert!(values.contains(&def), "{}", o.key),

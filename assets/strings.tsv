@@ -42,12 +42,14 @@ energy.min	Minimum	Минимум	Minimum	Mínimo	Minimum	Minimalne	Миниму
 energy.med	Medium	Средне	Mittel	Medio	Moyen	Średnie	Средње	Середнє
 energy.max	Maximum	Максимум	Maximum	Máximo	Maximum	Maksymalne	Максимум	Максимум
 energy.auto	Auto	Авто	Auto	Automático	Auto	Auto	Аутоматски	Авто
-panel.hint	Pointer in the top-left corner for 2 s opens this panel	Курсор в левом верхнем углу 2 с открывает эту панель	Zeiger 2 s in der Ecke oben links öffnet dieses Feld	El puntero 2 s en la esquina superior izquierda abre este panel	Le pointeur 2 s dans le coin en haut à gauche ouvre ce panneau	Kursor 2 s w lewym górnym rogu otwiera ten panel	Показивач 2 с у горњем левом углу отвара овај панел	Курсор 2 с у лівому верхньому куті відкриває цю панель
+panel.hint	Pointer in the top-left corner for {sec} opens this panel	Курсор в левом верхнем углу {sec} открывает эту панель	Zeiger {sec} in der Ecke oben links öffnet dieses Feld	El puntero {sec} en la esquina superior izquierda abre este panel	Le pointeur {sec} dans le coin en haut à gauche ouvre ce panneau	Kursor {sec} w lewym górnym rogu otwiera ten panel	Показивач {sec} у горњем левом углу отвара овај панел	Курсор {sec} у лівому верхньому куті відкриває цю панель
+panel.hint.now	Pointer in the top-left corner opens this panel	Курсор в левом верхнем углу открывает эту панель	Zeiger in der Ecke oben links öffnet dieses Feld	El puntero en la esquina superior izquierda abre este panel	Le pointeur dans le coin en haut à gauche ouvre ce panneau	Kursor w lewym górnym rogu otwiera ten panel	Показивач у горњем левом углу отвара овај панел	Курсор у лівому верхньому куті відкриває цю панель
 btn.power	Turn the layer on or off	Включить или выключить слой	Ebene ein- oder ausschalten	Activar o desactivar la capa	Activer ou désactiver le calque	Włącz lub wyłącz warstwę	Укључи или искључи слој	Увімкнути або вимкнути шар
 btn.quit	Close Shades	Закрыть Shades	Shades schließen	Cerrar Shades	Fermer Shades	Zamknij Shades	Затвори Shades	Закрити Shades
 btn.settings	Settings	Настройки	Einstellungen	Ajustes	Paramètres	Ustawienia	Подешавања	Налаштування
 toast.needRoot	Root privileges required	Требуются права root	Root-Rechte erforderlich	Se requieren privilegios de root	Privilèges root requis	Wymagane uprawnienia root	Потребне су root привилегије	Потрібні права root
 toast.failed	Request failed	Запрос не выполнен	Anfrage fehlgeschlagen	La petición falló	Requête échouée	Żądanie się nie udało	Захтев није успео	Запит не вдався
+toast.windowType	Applies after Shades restarts	Применится после перезапуска Shades	Gilt nach dem Neustart von Shades	Se aplica al reiniciar Shades	S'applique au redémarrage de Shades	Zadziała po restarcie Shades	Важи после поновног покретања Shades	Застосується після перезапуску Shades
 toast.autostartOn	Shades starts with the TV	Shades запускается вместе с ТВ	Shades startet mit dem Fernseher	Shades se inicia con el TV	Shades démarre avec le téléviseur	Shades uruchamia się z telewizorem	Shades се покреће са ТВ-ом	Shades запускається разом із ТВ
 toast.autostartOff	Autostart off	Автозапуск выключен	Autostart aus	Inicio automático desactivado	Démarrage auto désactivé	Autostart wyłączony	Аутостарт искључен	Автозапуск вимкнено
 toast.scheduleOn	On at {from}, off at {to}	Включится в {from}, выключится в {to}	Ein um {from}, aus um {to}	Se activa a las {from}, se desactiva a las {to}	Activé à {from}, désactivé à {to}	Włączy się o {from}, wyłączy o {to}	Укључује се у {from}, искључује у {to}	Увімкнеться о {from}, вимкнеться о {to}
@@ -58,10 +60,29 @@ section.look.short	Appearance	Вид	Darstellung	Apariencia	Apparence	Wygląd	И
 section.about	About	О программе	Über	Acerca de	À propos	O programie	О програму	Про програму
 section.about.short	About	О программе	Über	Acerca de	À propos	O programie	О програму	Про програму
 section.about.sub	Version and author	Версия и автор	Version und Autor	Versión y autor	Version et auteur	Wersja i autor	Верзија и аутор	Версія та автор
-section.common.sub	The app's language	Язык приложения	Sprache der App	Idioma de la app	Langue de l'app	Język aplikacji	Језик апликације	Мова застосунку
-section.look.sub	Mode, contrast, accent colour and transparency	Режим, контраст, цвет акцента и прозрачность	Modus, Kontrast, Akzentfarbe und Transparenz	Modo, contraste, color de acento y transparencia	Mode, contraste, couleur d'accent et transparence	Tryb, kontrast, kolor akcentu i przezroczystość	Режим, контраст, боја акцента и провидност	Режим, контраст, колір акценту і прозорість
+section.common.sub	Language and apps	Язык и приложения	Sprache und Apps	Idioma y apps	Langue et applis	Język i aplikacje	Језик и апликације	Мова і програми
+section.look.sub	Mode, contrast, accent colour, transparency and entrance	Режим, контраст, цвет акцента, прозрачность и появление	Modus, Kontrast, Akzentfarbe, Transparenz und Einblendung	Modo, contraste, color de acento, transparencia y entrada	Mode, contraste, couleur d'accent, transparence et entrée	Tryb, kontrast, kolor akcentu, przezroczystość i pojawianie się	Режим, контраст, боја акцента, провидност и појављивање	Режим, контраст, колір акценту, прозорість і поява
+section.tweaks	Tweaks	Твики	Tweaks	Ajustes avanzados	Réglages avancés	Ustawienia zaawansowane	Подешавања	Налаштування
+section.tweaks.short	Tweaks	Твики	Tweaks	Avanzado	Avancé	Zaawans.	Твикови	Твіки
+section.tweaks.sub	Window, corner and restart	Окно, угол и перезапуск	Fenster, Ecke und Neustart	Ventana, esquina y reinicio	Fenêtre, coin et relancement	Okno, róg i restart	Прозор, угао и поновно покретање	Вікно, кут і перезапуск
 app.language	Language	Язык интерфейса	Sprache	Idioma	Langue	Język	Језик	Мова
 app.language.hint	Language of Shades; by default the TV's language	Язык Shades; по умолчанию язык телевизора	Sprache von Shades; als Vorgabe die Sprache des Fernsehers	Idioma de Shades; por defecto, el idioma del televisor	Langue de Shades ; par défaut, celle du téléviseur	Język Shades; domyślnie język telewizora	Језик Shades; подразумевано језик телевизора	Мова Shades; типово мова телевізора
+app.mode	App mode	Режим работы с приложениями	App-Modus	Modo de apps	Mode des applis	Tryb aplikacji	Режим апликација	Режим роботи з програмами
+app.mode.hint	Blacklist: no layer in the apps switched on. Whitelist: the layer only in them	Чёрный список: без слоя в отмеченных приложениях. Белый: слой только в них	Schwarze Liste: keine Schicht in den eingeschalteten Apps. Weiße: nur in ihnen	Lista negra: sin capa en las apps activadas. Blanca: solo en ellas	Liste noire : pas de calque dans les applis cochées. Blanche : seulement dans elles	Czarna lista: bez warstwy w zaznaczonych aplikacjach. Biała: tylko w nich	Црна листа: без слоја у означеним апликацијама. Бела: само у њима	Чорний список: без шару в позначених програмах. Білий: шар лише в них
+app.mode.black	Blacklist	Чёрный список	Schwarze Liste	Lista negra	Liste noire	Czarna lista	Црна листа	Чорний список
+app.mode.white	Whitelist	Белый список	Weiße Liste	Lista blanca	Liste blanche	Biała lista	Бела листа	Білий список
+apps.title	Applications	Приложения	Apps	Aplicaciones	Applications	Aplikacje	Апликације	Програми
+apps.sub	The apps of the app mode	Приложения для режима работы	Die Apps des App-Modus	Las apps del modo de apps	Les applis du mode des applis	Aplikacje trybu aplikacji	Апликације за режим апликација	Програми для режиму роботи
+apps.hint	The apps the app mode applies to	Приложения, к которым применяется режим	Die Apps, für die der Modus gilt	Las apps a las que se aplica el modo	Les applis concernées par le mode	Aplikacje, których dotyczy tryb	Апликације на које се режим примењује	Програми, до яких застосовується режим
+apps.list	Apps	Приложения	Apps	Aplicaciones	Applications	Aplikacje	Апликације	Програми
+apps.app.hint	OK — switch, ◀ — back	OK — переключить, ◀ — назад	OK — umschalten, ◀ — zurück	OK — cambiar, ◀ — atrás	OK — basculer, ◀ — retour	OK — przełącz, ◀ — wstecz	OK — укључи/искључи, ◀ — назад	OK — перемкнути, ◀ — назад
+apps.count	{n} on	Отмечено: {n}	{n} an	{n} activadas	{n} cochées	Zaznaczone: {n}	Означено: {n}	Позначено: {n}
+apps.loading	Loading…	Загрузка…	Wird geladen…	Cargando…	Chargement…	Wczytywanie…	Учитавање…	Завантаження…
+apps.failed	The list could not be read	Не удалось прочитать список	Die Liste konnte nicht gelesen werden	No se pudo leer la lista	Impossible de lire la liste	Nie udało się wczytać listy	Листа није прочитана	Не вдалося прочитати список
+apps.empty	No apps	Нет приложений	Keine Apps	No hay apps	Aucune application	Brak aplikacji	Нема апликација	Немає програм
+apps.refresh	Read the list again	Перечитать список	Liste neu einlesen	Volver a leer la lista	Relire la liste	Wczytaj listę ponownie	Поново учитај списак	Перечитати список
+apps.refresh.hint	Picks up apps installed or removed since	Подхватывает установленные и удалённые с тех пор приложения	Übernimmt seither installierte oder entfernte Apps	Recoge las aplicaciones instaladas o eliminadas desde entonces	Prend en compte les applications installées ou supprimées depuis	Uwzględnia aplikacje zainstalowane lub usunięte od tego czasu	Укључује апликације инсталиране или уклоњене у међувремену	Підхоплює програми, встановлені чи видалені відтоді
+apps.refreshed	List updated	Список обновлён	Liste aktualisiert	Lista actualizada	Liste mise à jour	Lista zaktualizowana	Списак ажуриран	Список оновлено
 app.darkMode	Dark mode	Тёмный режим	Dunkler Modus	Modo oscuro	Mode sombre	Tryb ciemny	Тамни режим	Темний режим
 app.darkMode.hint	Off — the light palette, on both contrast levels	Выключен — светлая палитра, в обычном и контрастном виде	Aus — die helle Palette, auf beiden Kontraststufen	Apagado — la paleta clara, en ambos niveles de contraste	Désactivé — la palette claire, aux deux niveaux de contraste	Wyłączony — jasna paleta, na obu poziomach kontrastu	Искључено — светла палета, на оба нивоа контраста	Вимкнено — світла палітра, на обох рівнях контрасту
 app.contrast	Contrast theme	Контрастная тема	Kontrastthema	Tema de contraste	Thème contrasté	Motyw kontrastowy	Контрастна тема	Контрастна тема
@@ -70,6 +91,15 @@ app.accent	Accent colour	Цвет	Akzentfarbe	Color de acento	Couleur d'accent	K
 app.accent.hint	Colour of the highlights: active section, switches, sliders	Цвет выделения: активный раздел, переключатели, ползунки	Farbe der Hervorhebungen: Abschnitt, Schalter, Regler	Color de las marcas: sección activa, interruptores, deslizadores	Couleur des marques : section active, interrupteurs, curseurs	Kolor wyróżnień: aktywna sekcja, przełączniki, suwaki	Боја ознака: активни одељак, прекидачи, клизачи	Колір позначок: активний розділ, перемикачі, повзунки
 app.transparency	Transparency	Прозрачность	Transparenz	Transparencia	Transparence	Przezroczystość	Провидност	Прозорість
 app.transparency.hint	How much of the picture shows through the panels; none at the left end	Сколько изображения просвечивает сквозь панели; слева — ничего	Wie viel Bild durch die Panels scheint; links — nichts	Cuánta imagen se ve a través de los paneles; a la izquierda, nada	Quelle part de l'image se voit à travers les panneaux ; à gauche, aucune	Ile obrazu prześwituje przez panele; po lewej — nic	Колико слике се види кроз плоче; лево — ништа	Скільки зображення видно крізь панелі; ліворуч — нічого
+app.effect	Entrance effect	Эффект появления	Einblendeffekt	Efecto de entrada	Effet d'entrée	Efekt pojawiania się	Ефекат појављивања	Ефект появи
+app.effect.hint	How the panel comes onto the screen	Как панель появляется на экране	Wie das Panel auf den Bildschirm kommt	Cómo aparece el panel en la pantalla	Comment le panneau apparaît à l'écran	Jak panel pojawia się na ekranie	Како се плоча појављује на екрану	Як панель з'являється на екрані
+app.effect.edge	Slide from the left	Выезд слева	Von links gleiten	Desde la izquierda	Depuis la gauche	Wysuwanie z lewej	Клизање слева	Виїзд зліва
+app.effect.opposite	Slide from the right	Выезд справа	Von rechts gleiten	Desde la derecha	Depuis la droite	Wysuwanie z prawej	Клизање здесна	Виїзд справа
+app.effect.top	Slide from the top	Выезд сверху	Von oben gleiten	Deslizar desde arriba	Glisser depuis le haut	Wysuwanie z góry	Клизање одозго	Виїзд зверху
+app.effect.bottom	Slide from the bottom	Выезд снизу	Von unten gleiten	Deslizar desde abajo	Glisser depuis le bas	Wysuwanie z dołu	Клизање одоздо	Виїзд знизу
+app.effect.fade	Fade	Плавно	Einblenden	Fundido	Fondu	Zanikanie	Бледење	Плавно
+app.effect.pop	Pop	Увеличение	Aufpoppen	Aparecer	Zoom	Powiększenie	Увећање	Збільшення
+app.effect.none	None	Без эффекта	Keiner	Ninguno	Aucun	Brak	Без ефекта	Без ефекту
 lang.auto	TV settings	Настройки ТВ	TV-Einstellungen	Ajustes del TV	Paramètres du téléviseur	Ustawienia telewizora	Подешавања ТВ-а	Налаштування ТВ
 lang.en	English	English	English	English	English	English	English	English
 lang.ru	Русский	Русский	Русский	Русский	Русский	Русский	Русский	Русский
@@ -114,3 +144,18 @@ hint.scroll	▲ ▼ — scroll	▲ ▼ — прокрутка	▲ ▼ — blätt
 hint.back	Back — go back	Back — назад	Back — zurück	Back — atrás	Back — retour	Back — wstecz	Back — назад	Back — назад
 info.app	Application	Приложение	Anwendung	Aplicación	Application	Aplikacja	Апликација	Застосунок
 info.version	Version	Версия	Version	Versión	Version	Wersja	Верзија	Версія
+tweaks.windowType	Window type	Тип окна	Fenstertyp	Tipo de ventana	Type de fenêtre	Typ okna	Тип прозора	Тип вікна
+tweaks.windowType.hint	defaultWindowType in appinfo.json; applies after restart; needs root	defaultWindowType в appinfo.json; после перезапуска; нужен root	defaultWindowType in appinfo.json; nach Neustart; braucht root	defaultWindowType en appinfo.json; tras reiniciar; requiere root	defaultWindowType dans appinfo.json ; après redémarrage ; nécessite root	defaultWindowType w appinfo.json; po restarcie; wymaga roota	defaultWindowType у appinfo.json; после поновног покретања; потребан root	defaultWindowType в appinfo.json; після перезапуску; потрібен root
+tweaks.windowType.popup	Popup	Popup	Popup	Popup	Popup	Popup	Popup	Popup
+tweaks.windowType.overlay	Overlay	Overlay	Overlay	Overlay	Overlay	Overlay	Overlay	Overlay
+tweaks.windowType.card	Card	Card	Card	Card	Card	Card	Card	Card
+tweaks.windowType.minimal	Minimal (danger!)	Minimal (осторожно!)	Minimal (Vorsicht!)	Minimal (¡cuidado!)	Minimal (attention !)	Minimal (uwaga!)	Minimal (опрез!)	Minimal (обережно!)
+tweaks.windowType.home	Home (danger!)	Home (осторожно!)	Home (Vorsicht!)	Home (¡cuidado!)	Home (attention !)	Home (uwaga!)	Home (опрез!)	Home (обережно!)
+tweaks.windowType.system_ui	System UI (danger!)	System UI (осторожно!)	System UI (Vorsicht!)	System UI (¡cuidado!)	System UI (attention !)	System UI (uwaga!)	System UI (опрез!)	System UI (обережно!)
+tweaks.cornerDelay	Corner delay	Задержка угла	Verzögerung der Ecke	Retardo de la esquina	Délai du coin	Opóźnienie rogu	Кашњење угла	Затримка кута
+tweaks.cornerDelay.hint	How long the pointer rests in the top-left corner before the panel opens	Сколько курсор стоит в левом верхнем углу, прежде чем откроется панель	Wie lange der Zeiger oben links ruht, bevor das Panel aufgeht	Cuánto descansa el puntero en la esquina superior izquierda antes de abrir el panel	Temps de repos du pointeur dans le coin supérieur gauche avant que le panneau s'ouvre	Jak długo kursor stoi w lewym górnym rogu, zanim otworzy się panel	Колико показивач стоји у горњем левом углу пре него што се плоча отвори	Скільки курсор стоїть у лівому верхньому куті, перш ніж відкриється панель
+tweaks.watchStep	Restart check	Проверка перезапуска	Neustart-Prüfung	Comprobar reinicio	Vérif. du relancement	Sprawdzanie restartu	Провера поновног покретања	Перевірка перезапуску
+tweaks.watchStep.hint	How often Start with TV checks the app and opens it again if the TV closed it	Как часто «Автозапуск» проверяет приложение и открывает снова, если ТВ его закрыл	Wie oft „Autostart“ die App prüft und sie wieder öffnet, wenn der TV sie geschlossen hat	Cada cuánto «Inicio automático» revisa la app y la vuelve a abrir si el TV la cerró	Fréquence à laquelle « Démarrage auto » vérifie l'app et la rouvre si le TV l'a fermée	Jak często „Autostart” sprawdza aplikację i otwiera ją ponownie, jeśli TV ją zamknął	Колико често „Аутостарт“ проверава апликацију и поново је отвара ако ју је ТВ затворио	Як часто «Автозапуск» перевіряє застосунок і відкриває знову, якщо ТВ його закрив
+unit.sec	{n} s	{n} с	{n} s	{n} s	{n} s	{n} s	{n} с	{n} с
+unit.decimal	.	,	,	,	,	,	,	,
+unit.off	Off	Откл.	Aus	No	Non	Wył.	Иск.	Вимк.

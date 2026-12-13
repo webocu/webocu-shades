@@ -77,7 +77,8 @@ pub fn contains(r: &FRect, x: f32, y: f32) -> bool {
     x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
 }
 
-/// The glyphs (tools/glyphs.sh; Lucide's power and x, WebOCU Dock's app, common, look, about).
+/// The glyphs (tools/glyphs.sh; Lucide's power and x, WebOCU Dock's app, common, look, about, WebOCU
+/// Settings' tweaks).
 fn glyph_png(name: &str) -> Option<&'static [u8]> {
     Some(match name {
         "power" => include_bytes!("../assets/icon-power.png"),
@@ -85,6 +86,7 @@ fn glyph_png(name: &str) -> Option<&'static [u8]> {
         "app" => include_bytes!("../assets/icon-app.png"),
         "common" => include_bytes!("../assets/icon-common.png"),
         "look" => include_bytes!("../assets/icon-look.png"),
+        "tweaks" => include_bytes!("../assets/icon-tweaks.png"),
         "about" => include_bytes!("../assets/icon-about.png"),
         _ => return None,
     })

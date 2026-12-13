@@ -7,33 +7,52 @@
 //! slider (◀ ▶ move it, OK or Back let go), ◀ or Back go back to the rail. The pointer: hovering moves the focus, a click is OK, the wheel scrolls,
 //! a click outside the window leaves Settings and the panel.
 
+use crate::apps::{App, ListState};
 use crate::ease::{self, Glide};
 use crate::prefs::{accent_rgb, opt, Kind, Prefs};
 use crate::sdl::FRect;
-use crate::strings::t;
+use crate::strings::{t, tf};
 use crate::ui::{rect, BackKey, Ui, NO_TF, W400, W600};
 use serde_json::Value;
+
+/// The row that writes appinfo.json instead of a setting.
+const WINDOW_TYPE: &str = "appWindowType";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Row {
     /// An option, by its key.
     Opt(&'static str),
-    /// A line of About, by its index.
+    /// A heading over rows.
+    Group(&'static str),
+    /// A level down: General -> Applications.
+    Apps,
+    /// Applications -> Read the list again.
+    Refresh,
+    /// App `i` of the list, with its switch.
+    App(usize),
+    /// A line of About, or what stands for the list while there is none, by its index.
     Info(usize),
 }
 
 use Row::*;
 
-static COMMON: &[Row] = &[Opt("appLanguage")];
-static LOOK: &[Row] = &[Opt("appDarkMode"), Opt("appContrast"), Opt("appAccent"), Opt("appTransparency")];
+static COMMON: &[Row] = &[Opt("appLanguage"), Opt("appMode"), Apps];
+static LOOK: &[Row] =
+    &[Opt("appDarkMode"), Opt("appContrast"), Opt("appAccent"), Opt("appTransparency"), Opt("appEffect")];
+static TWEAKS: &[Row] = &[Opt("appWindowType"), Opt("appCornerDelay"), Opt("appWatchStep")];
 
 /// The rail: id and glyph; titles, short labels and subtitles are `section.<id>[.short|.sub]`.
-const SECTIONS: [(&str, &str); 3] = [("common", "common"), ("look", "look"), ("about", "about")];
+const SECTIONS: [(&str, &str); 4] = [("common", "common"), ("look", "look"), ("tweaks", "tweaks"), ("about", "about")];
 
 /// What the window needs from the rest of the app.
 pub struct Ctx<'a> {
     pub prefs: &'a mut Prefs,
     pub version: &'static str,
+    /// What appinfo.json says of the window type (Tweaks -> Window type shows it, not a setting).
+    pub window_type: &'a str,
+    /// General -> Applications.
+    pub apps: &'a [App],
+    pub apps_state: ListState,
 }
 
 /// What the caller does after a key or the pointer.
@@ -48,6 +67,12 @@ pub enum Out {
     Close,
     /// A click outside the window: the window and the panel go.
     Leave,
+    /// Tweaks -> Window type picked: write it into appinfo.json.
+    WindowType(&'static str),
+    /// The list of apps is wanted: Applications opened (`asked` false), or Read the list again.
+    Refresh {
+        asked: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +96,8 @@ pub struct Menu {
     pub opened: f32,
     section: usize,
     rail: bool,
+    /// In General -> Applications, a level down.
+    in_apps: bool,
     focus: usize,
     expanded: Option<&'static str>,
     /// A slider is taken: ◀ ▶ move it.
@@ -131,6 +158,7 @@ impl Menu {
             opened: now,
             section: 0,
             rail: true,
+            in_apps: false,
             focus: 0,
             expanded: None,
             held: false,
@@ -150,9 +178,22 @@ impl Menu {
     }
 
     fn rows(&self, ctx: &Ctx) -> Vec<Row> {
+        if self.in_apps {
+            // The list as last read (the cache from the last start while a new one comes), or what
+            // stands for it.
+            let mut v = vec![Refresh];
+            if ctx.apps.is_empty() {
+                v.push(Info(0));
+            } else {
+                v.push(Group("apps.list"));
+                v.extend((0..ctx.apps.len()).map(App));
+            }
+            return v;
+        }
         match SECTIONS[self.section].0 {
             "common" => COMMON.to_vec(),
             "look" => LOOK.to_vec(),
+            "tweaks" => TWEAKS.to_vec(),
             _ => (0..about_lines(ctx.version).len()).map(Info).collect(),
         }
     }
@@ -173,7 +214,7 @@ impl Menu {
     }
 
     fn focusable(i: &Item) -> bool {
-        !matches!(i, Item::Row(Info(_)))
+        !matches!(i, Item::Row(Info(_)) | Item::Row(Group(_)))
     }
 
     /// The focused item (an index into items()), if any.
@@ -187,6 +228,7 @@ impl Menu {
 
     fn enter_section(&mut self, s: usize) {
         self.section = s;
+        self.in_apps = false;
         self.expanded = None;
         self.held = false;
         self.focus = 0;
@@ -263,10 +305,34 @@ impl Menu {
                     return Out::Moved;
                 }
                 self.expanded = None;
-                self.rail = true;
+                if self.in_apps {
+                    // Back up to the row that opened the level.
+                    self.in_apps = false;
+                    let items = self.items(ctx);
+                    let at = items.iter().position(|it| matches!(it, Item::Row(Apps)));
+                    self.focus_on(&items, at.unwrap_or(0));
+                    self.scroll.set(0.0);
+                    self.reveal = true;
+                } else {
+                    self.rail = true;
+                }
                 Out::Moved
             }
             MKey::Ok => match cur.map(|n| items[n]) {
+                Some(Item::Row(Apps)) => {
+                    self.in_apps = true;
+                    self.expanded = None;
+                    self.focus = 0;
+                    self.scroll.set(0.0);
+                    Out::Refresh { asked: false }
+                }
+                Some(Item::Row(Refresh)) => Out::Refresh { asked: true },
+                Some(Item::Row(App(i))) => {
+                    let Some(app) = ctx.apps.get(i) else { return Out::None };
+                    let on = !ctx.prefs.app_on(&app.id);
+                    ctx.prefs.set_app_on(&app.id, on);
+                    Out::Changed
+                }
                 Some(Item::Row(Opt(key))) => match opt(key).kind {
                     Kind::Toggle(_) => {
                         let on = !ctx.prefs.on(key);
@@ -284,7 +350,9 @@ impl Menu {
                     }
                 },
                 Some(Item::Choice(key, i)) => {
-                    if let Kind::Choice(values, ..) = opt(key).kind {
+                    let Kind::Choice(values, ..) = opt(key).kind else { return Out::None };
+                    let before = Self::value_now(key, ctx);
+                    if key != WINDOW_TYPE {
                         ctx.prefs.set(key, Value::String(values[i].to_string()));
                     }
                     self.expanded = None;
@@ -292,7 +360,11 @@ impl Menu {
                     let at = items.iter().position(|it| matches!(it, Item::Row(Opt(k)) if *k == key));
                     self.focus_on(&items, at.unwrap_or(0));
                     self.reveal = true;
-                    Out::Changed
+                    match key {
+                        WINDOW_TYPE if before == values[i] => Out::Moved,
+                        WINDOW_TYPE => Out::WindowType(values[i]),
+                        _ => Out::Changed,
+                    }
                 }
                 _ => Out::None,
             },
@@ -344,27 +416,47 @@ impl Menu {
 
     // ------------------------------------------------------------------- texts ---
 
-    /// How a choice's value reads: `<prefix>.<value>`, or the value itself.
+    /// How a choice's value reads: `<prefix>.<value>`, the value itself, or seconds (`#sec`). A
+    /// window type appinfo.json has that the list has not reads as it is.
     fn value_label(key: &str, value: &str) -> String {
-        let Kind::Choice(_, _, prefix) = opt(key).kind else { return String::new() };
-        if prefix.is_empty() {
-            value.to_string()
-        } else {
-            t(&format!("{prefix}.{value}"))
+        let Kind::Choice(values, _, prefix) = opt(key).kind else { return String::new() };
+        match prefix {
+            "" => value.to_string(),
+            "#sec" if value == "off" => t("unit.off"),
+            "#sec" => crate::strings::seconds(value),
+            _ if !values.contains(&value) => value.to_string(),
+            _ => t(&format!("{prefix}.{value}")),
         }
     }
 
-    /// The text at the right of a row: a choice's value.
+    /// A choice's value now: what appinfo.json says for the window type, else the setting.
+    fn value_now(key: &str, ctx: &Ctx) -> String {
+        if key == WINDOW_TYPE {
+            ctx.window_type.to_string()
+        } else {
+            ctx.prefs.choice(key).to_string()
+        }
+    }
+
+    /// The text at the right of a row: a choice's value; for Applications, how many are on.
     fn status(row: Row, ctx: &Ctx) -> String {
         match row {
-            Opt(key) if matches!(opt(key).kind, Kind::Choice(..)) => Self::value_label(key, ctx.prefs.choice(key)),
+            Opt(key) if matches!(opt(key).kind, Kind::Choice(..)) => Self::value_label(key, &Self::value_now(key, ctx)),
+            Apps => {
+                let n = ctx.apps.iter().filter(|a| ctx.prefs.app_on(&a.id)).count();
+                tf("apps.count", &[("n", &n.to_string())])
+            }
             _ => String::new(),
         }
     }
 
-    fn label(row: Row) -> String {
+    fn label(row: Row, ctx: &Ctx) -> String {
         match row {
             Opt(k) => t(opt(k).label),
+            Group(k) => t(k).to_uppercase(),
+            Apps => t("apps.title"),
+            Refresh => t("apps.refresh"),
+            App(i) => ctx.apps.get(i).map(|a| a.title.clone()).unwrap_or_default(),
             Info(_) => String::new(),
         }
     }
@@ -377,6 +469,9 @@ impl Menu {
         let Some(n) = self.current(items) else { return t("hint.scroll") + &back };
         match items[n] {
             Item::Row(Opt(k)) if !opt(k).hint.is_empty() => t(opt(k).hint),
+            Item::Row(Apps) => t("apps.hint"),
+            Item::Row(Refresh) => t("apps.refresh.hint"),
+            Item::Row(App(_)) => t("apps.app.hint"),
             Item::Choice(..) => t("hint.pickOption") + &back,
             _ => t("hint.changeValue") + &back,
         }
@@ -386,14 +481,15 @@ impl Menu {
 
     fn height(&self, ui: &Ui, item: Item, ctx: &Ctx, label_w: f32) -> f32 {
         match item {
+            Item::Row(Group(_)) => 26.0 + 22.0 * 1.3 + 8.0,
             Item::Row(Info(i)) => {
-                let (head, text) = Self::info(i, ctx);
+                let (head, text) = self.info(i, ctx);
                 let px = if head { 22.0 } else { 25.0 };
                 24.0 + ui.wrap(&text, px, W400, X1 - X0).len() as f32 * px * 1.3 + if head { 14.0 } else { 0.0 }
             }
             Item::Choice(..) => 68.0 + 8.0,
             Item::Row(r) => {
-                let lines = ui.wrap(&Self::label(r), LABEL_PX, W400, label_w).len().max(1) as f32;
+                let lines = ui.wrap(&Self::label(r, ctx), LABEL_PX, W400, label_w).len().max(1) as f32;
                 if matches!(r, Opt(k) if matches!(opt(k).kind, Kind::Slider(..))) {
                     22.0 + lines * LABEL_LH + 16.0 + 8.0 + 22.0
                 } else {
@@ -403,7 +499,16 @@ impl Menu {
         }
     }
 
-    fn info(i: usize, ctx: &Ctx) -> (bool, String) {
+    /// A line of About; in Applications, what stands for the list while there is none.
+    fn info(&self, i: usize, ctx: &Ctx) -> (bool, String) {
+        if self.in_apps {
+            let key = match ctx.apps_state {
+                ListState::Loading => "apps.loading",
+                ListState::Failed => "apps.failed",
+                ListState::Ready => "apps.empty",
+            };
+            return (false, t(key));
+        }
         about_lines(ctx.version).get(i).cloned().unwrap_or_default()
     }
 
@@ -430,7 +535,11 @@ impl Menu {
 
         // The heading of the pane.
         let id = SECTIONS[self.section].0;
-        let (title, sub) = (t(&format!("section.{id}")), t(&format!("section.{id}.sub")));
+        let (title, sub) = if self.in_apps {
+            (t("apps.title"), t("apps.sub"))
+        } else {
+            (t(&format!("section.{id}")), t(&format!("section.{id}.sub")))
+        };
         let w = X1 - X0;
         let line = ui.ellipsize(&title, 42.0, W600, w);
         let b = ui.baseline(42.0, W600, 42.0 * 1.3);
@@ -573,6 +682,11 @@ impl Menu {
                     (ui.measure(&v, 28.0, W400) + swatch).min(330.0) + 20.0
                 }
             },
+            Item::Row(r @ Apps) => {
+                let s = Self::status(r, ctx);
+                ui.measure(&s, 28.0, W400).min(330.0) + 16.0 + ui.measure("›", 28.0, W400) + 20.0
+            }
+            Item::Row(App(_)) => 72.0 + 20.0,
             _ => 0.0,
         }
     }
@@ -586,8 +700,13 @@ impl Menu {
     fn draw_item(&self, ui: &mut Ui, ctx: &Ctx, item: Item, r: FRect, value_w: f32, focused: bool, k: f32) {
         let pal = ui.pal;
         match item {
+            Item::Row(Group(key)) => {
+                let b = ui.baseline(22.0, W400, 22.0 * 1.3);
+                ui.put(&t(key).to_uppercase(), 22.0, W400, X0, r.y + 26.0 + b, pal.mute, k);
+                return;
+            }
             Item::Row(Info(i)) => {
-                let (head, text) = Self::info(i, ctx);
+                let (head, text) = self.info(i, ctx);
                 let (px, colour, top) =
                     if head { (22.0, pal.mute, r.y + 12.0 + 14.0) } else { (25.0, pal.dim, r.y + 12.0) };
                 let b = ui.baseline(px, W400, px * 1.3);
@@ -599,7 +718,7 @@ impl Menu {
             Item::Choice(key, i) => {
                 let Kind::Choice(values, ..) = opt(key).kind else { return };
                 let o = rect(X0, r.y, X1 - X0, 68.0);
-                let selected = ctx.prefs.choice(key) == values[i];
+                let selected = Self::value_now(key, ctx) == values[i];
                 if focused {
                     ui.rrect(o, 12.0, 0.0, pal.hover, k);
                 }
@@ -628,17 +747,17 @@ impl Menu {
                 }
                 return;
             }
-            Item::Row(Opt(_)) => {}
+            Item::Row(_) => {}
         }
-        let Item::Row(row @ Opt(key)) = item else { return };
+        let Item::Row(row) = item else { return };
         let held = focused && self.held;
         if focused {
             ui.fill(r, pal.hover_soft, k);
         }
         let text_colour = if focused && pal.contrast { pal.hot } else { pal.text };
-        let lines = ui.wrap(&Self::label(row), LABEL_PX, W400, X1 - X0 - value_w);
+        let lines = ui.wrap(&Self::label(row, ctx), LABEL_PX, W400, X1 - X0 - value_w);
         let block = lines.len().max(1) as f32 * LABEL_LH;
-        let slider = matches!(opt(key).kind, Kind::Slider(..));
+        let slider = matches!(row, Opt(key) if matches!(opt(key).kind, Kind::Slider(..)));
         let top = if slider { r.y + 22.0 } else { r.y + (r.h - block) / 2.0 };
         let b = ui.baseline(LABEL_PX, W400, LABEL_LH);
         for (n, line) in lines.iter().enumerate() {
@@ -647,7 +766,32 @@ impl Menu {
         let cy = r.y + r.h / 2.0;
         let value_colour = if focused { text_colour } else { pal.dim };
         let vb = ui.baseline(28.0, W400, 28.0 * 1.3);
-        match opt(key).kind {
+        let kind = match row {
+            Opt(key) => Some((key, &opt(key).kind)),
+            _ => None,
+        };
+        match row {
+            Apps => {
+                let chevron = ui.measure("›", 28.0, W400);
+                let y = cy - 28.0 * 1.3 / 2.0 + vb;
+                ui.put("›", 28.0, W400, X1 - chevron, y, if focused { pal.text } else { pal.mute }, k);
+                let s = ui.ellipsize(&Self::status(row, ctx), 28.0, W400, 330.0);
+                let w = ui.measure(&s, 28.0, W400);
+                ui.put(&s, 28.0, W400, X1 - chevron - 16.0 - w, y, value_colour, k);
+            }
+            App(i) => {
+                let on = ctx.apps.get(i).is_some_and(|a| ctx.prefs.app_on(&a.id));
+                Self::switch(ui, X1 - 72.0, cy, on, k);
+            }
+            _ => {}
+        }
+        let Some((key, kind)) = kind else {
+            if focused {
+                ui.rrect(rect(PANE_X + 24.0, r.y + 6.0, PANE_W - 48.0, r.h - 12.0), 14.0, 3.0, pal.focus, k);
+            }
+            return;
+        };
+        match *kind {
             Kind::Toggle(_) => Self::switch(ui, X1 - 72.0, cy, ctx.prefs.on(key), k),
             Kind::Choice(..) => {
                 let s = ui.ellipsize(&Self::status(row, ctx), 28.0, W400, 330.0);
@@ -687,7 +831,41 @@ mod tests {
     use crate::prefs::{ACCENT_NAMES, LANGUAGES};
 
     fn ctx(prefs: &mut Prefs) -> Ctx<'_> {
-        Ctx { prefs, version: "0" }
+        Ctx { prefs, version: "0", window_type: "overlay", apps: &[], apps_state: ListState::Loading }
+    }
+
+    #[test]
+    fn app_mode_and_the_list() {
+        let mut p = Prefs::load(None);
+        let list = vec![
+            App { id: "com.webos.app.livetv".into(), title: "Live TV".into() },
+            App { id: "netflix".into(), title: "Netflix".into() },
+        ];
+        let mut c = ctx(&mut p);
+        let mut m = Menu::new(0.0);
+        m.key(MKey::Right, &mut c, 0.0);
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(Menu::status(Opt("appMode"), &c), "Blacklist");
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(Menu::status(Apps, &c), "0 on");
+        assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Refresh { asked: false }, "into Applications");
+        assert!(m.in_apps);
+        assert_eq!(m.rows(&c), [Refresh, Info(0)], "loading");
+        assert_eq!(m.info(0, &c).1, "Loading…");
+        c.apps = &list;
+        c.apps_state = ListState::Ready;
+        assert_eq!(m.rows(&c), [Refresh, Group("apps.list"), App(0), App(1)]);
+        assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Refresh { asked: true }, "Read the list again");
+        m.key(MKey::Down, &mut c, 0.0);
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Changed, "the heading is skipped: Netflix");
+        assert!(c.prefs.app_on("netflix") && !c.prefs.app_on("com.webos.app.livetv"));
+        assert_eq!(Menu::status(Apps, &c), "1 on");
+        assert_eq!(m.key(MKey::Back, &mut c, 0.0), Out::Moved, "back up a level");
+        assert!(!m.in_apps && !m.rail);
+        assert_eq!(m.focus, 2, "on Applications");
+        assert_eq!(m.key(MKey::Left, &mut c, 0.0), Out::Moved);
+        assert!(m.rail);
     }
 
     #[test]
@@ -717,7 +895,7 @@ mod tests {
         assert!(!m.rail);
         assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Moved, "Language opens its list");
         assert_eq!(m.expanded, Some("appLanguage"));
-        assert_eq!(m.items(&c).len(), 1 + LANGUAGES.len());
+        assert_eq!(m.items(&c).len(), 3 + LANGUAGES.len(), "Language and its list, App mode, Applications");
         m.key(MKey::Down, &mut c, 0.0); // TV settings
         m.key(MKey::Down, &mut c, 0.0); // English
         m.key(MKey::Down, &mut c, 0.0); // Русский
@@ -786,6 +964,42 @@ mod tests {
     }
 
     #[test]
+    fn tweaks() {
+        let mut p = Prefs::load(None);
+        let mut c = ctx(&mut p);
+        let mut m = Menu::new(0.0);
+        m.key(MKey::Down, &mut c, 0.0);
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(SECTIONS[m.section].0, "tweaks");
+        m.key(MKey::Right, &mut c, 0.0);
+        assert_eq!(Menu::status(Opt("appWindowType"), &c), "Overlay", "what appinfo.json says");
+        assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Moved, "Window type opens its list");
+        m.key(MKey::Down, &mut c, 0.0);
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Moved, "overlay again: nothing to write");
+        m.key(MKey::Ok, &mut c, 0.0);
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::WindowType("popup"));
+        assert!(!c.prefs.dirty, "not a setting");
+        assert_eq!(m.focus, 0, "back on the row");
+        c.window_type = "floating";
+        assert_eq!(Menu::status(Opt("appWindowType"), &c), "floating", "an older install's type, as it is");
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(Menu::status(Opt("appCornerDelay"), &c), "0.5 s");
+        m.key(MKey::Ok, &mut c, 0.0);
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Changed);
+        assert_eq!(c.prefs.corner_ms(), 0.0);
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(Menu::status(Opt("appWatchStep"), &c), "3 s");
+        m.key(MKey::Ok, &mut c, 0.0);
+        m.key(MKey::Down, &mut c, 0.0);
+        assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Changed);
+        assert_eq!(c.prefs.choice("appWatchStep"), "off");
+        assert_eq!(Menu::status(Opt("appWatchStep"), &c), "Off");
+    }
+
+    #[test]
     fn pointer_outside_leaves() {
         let mut p = Prefs::load(None);
         let mut c = ctx(&mut p);
@@ -806,10 +1020,16 @@ mod tests {
         assert_eq!(Menu::value_label("appLanguage", "auto"), "TV settings");
         assert_eq!(Menu::value_label("appLanguage", "uk"), "Українська");
         assert_eq!(Menu::value_label("appAccent", "teal"), "Teal");
-        for v in ACCENT_NAMES.iter().chain(LANGUAGES) {
-            let key = if LANGUAGES.contains(v) { "appLanguage" } else { "appAccent" };
-            let s = Menu::value_label(key, v);
-            assert!(!s.contains('.'), "{key} {v}: {s}");
+        assert_eq!(Menu::value_label("appEffect", "top"), "Slide from the top");
+        assert_eq!(Menu::value_label("appWindowType", "system_ui"), "System UI (danger!)");
+        assert_eq!(Menu::value_label("appCornerDelay", "0.7"), "0.7 s");
+        for key in ["appLanguage", "appAccent", "appEffect", "appWindowType", "appCornerDelay", "appWatchStep"] {
+            let Kind::Choice(values, ..) = opt(key).kind else { panic!("{key}") };
+            for v in values {
+                let s = Menu::value_label(key, v);
+                let raw = s.starts_with(&format!("{key}.")) || s.contains("windowType.") || s.contains("effect.");
+                assert!(!raw, "{key} {v}: {s}");
+            }
         }
     }
 }

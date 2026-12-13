@@ -98,8 +98,35 @@ printf 'Active Standby' >"$T/power"
 run "$LINK" daemon >/dev/null
 check "active standby is no screen on" "$(launches)" "2"
 printf 'Active' >"$T/power"
+
+# Tweaks -> Restart check: the step comes from the settings; off keeps only the start at boot.
+check "the default step" "$(grep -c 'watchdog every 3s' "$DATA/autostart.log")" "$(grep -c 'daemon ' "$DATA/autostart.log")"
+printf '{"running":true,"appWatchStep":"10"}' >"$DATA/settings.json"
+run "$LINK" daemon >/dev/null
+check "the step from the settings" "$(tail -n 2 "$DATA/autostart.log" | grep -c 'watchdog every 10s')" "1"
+check "launched with a step of 10" "$(launches)" "3"
+printf '{"running":true,"appWatchStep":"off"}' >"$DATA/settings.json"
+run "$LINK" daemon >/dev/null
+check "off: no launch" "$(launches)" "3"
+check "off: said so" "$(tail -n 1 "$DATA/autostart.log" | grep -c 'watchdog off')" "1"
+run "$LINK" daemon boot >/dev/null
+check "off: still the start at boot" "$(launches)" "4"
+printf '{"running":true,"appWatchStep":"7"}' >"$DATA/settings.json"
+run "$LINK" daemon >/dev/null
+check "a step not in the list: the default" "$(tail -n 2 "$DATA/autostart.log" | grep -c 'watchdog every 3s')" "1"
+check "launched with the default" "$(launches)" "5"
+printf '{"on":true,"running":true}' >"$DATA/settings.json"
+
+# status puts the newer script in place of an older copy.
+echo "# an older copy" >>"$DATA/autostart.sh"
+check "status with an older copy" "$(run "$APP/scripts/autostart.sh" status)" "ok on"
+check "the copy is the package's again" "$(cmp "$DATA/autostart.sh" "$APP/scripts/autostart.sh" && echo same)" "same"
+check "the copy is still executable" "$([ -x "$DATA/autostart.sh" ] && echo yes)" "yes"
+check "logged" "$(grep -c 'the copy updated' "$DATA/autostart.log")" "1"
+run "$APP/scripts/autostart.sh" status >/dev/null
+check "the same copy: left alone" "$(grep -c 'the copy updated' "$DATA/autostart.log")" "1"
 check "the boot link returns at once" "$(PIDF=x run "$LINK")" ""
-check "a log" "$(grep -c 'launch (' "$DATA/autostart.log")" "2"
+check "a log" "$(grep -c 'launch (' "$DATA/autostart.log")" "5"
 
 # Off, and the app gone.
 check "off" "$(run "$APP/scripts/autostart.sh" off)" "ok off"
@@ -112,7 +139,7 @@ rm "$APP/appinfo.json"
 run "$LINK" daemon >/dev/null
 check "uninstalled: the link removed" "$(ls "$T/initd" | wc -l | tr -d ' ')" "0"
 check "uninstalled: the copy removed" "$([ -f "$DATA/autostart.sh" ] && echo there || echo gone)" "gone"
-check "uninstalled: no launch" "$(launches)" "2"
+check "uninstalled: no launch" "$(launches)" "5"
 check "not installed: no on" "$(run "$APP/scripts/autostart.sh" on)" "error webocu.shades is not installed"
 for bad in 'a;b' '.x' '-x' 'a b' "\$(id)"; do
     check "refuses '$bad'" "$(env APP_ID="$bad" $SHELL_UNDER_TEST "$APP/scripts/autostart.sh" status)" "error bad id"

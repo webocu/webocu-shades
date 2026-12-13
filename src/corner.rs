@@ -1,4 +1,5 @@
-//! The hot corner: the pointer resting in the screen's top-left corner for two seconds opens the panel.
+//! The hot corner: the pointer resting in the screen's top-left corner opens the panel, after a delay set
+//! in Settings -> Tweaks (0.5 s by default; 0 opens it as the pointer comes in).
 //!
 //! While the panel is hidden the window takes input only there (SDL_WEBOS_INPUT_REGION), so the
 //! compositor reports the pointer coming in (ENTER), moving inside and going out (LEAVE). The remote's
@@ -8,8 +9,8 @@
 
 /// The corner's side, layout pixels (1920×1080).
 pub const SIZE: f32 = 32.0;
-/// How long the pointer rests there, milliseconds.
-pub const DWELL_MS: f32 = 2000.0;
+/// How long the pointer rests there by default, milliseconds (Tweaks -> Corner delay).
+pub const DWELL_MS: f32 = 500.0;
 
 #[derive(Debug)]
 pub struct Dwell {
@@ -17,11 +18,13 @@ pub struct Dwell {
     since: Option<f32>,
     /// Whether a rest counts (false from a close until the pointer leaves).
     armed: bool,
+    /// How long the pointer rests there, milliseconds.
+    ms: f32,
 }
 
 impl Default for Dwell {
     fn default() -> Self {
-        Dwell { since: None, armed: true }
+        Dwell { since: None, armed: true, ms: DWELL_MS }
     }
 }
 
@@ -30,6 +33,11 @@ pub fn inside(x: f32, y: f32) -> bool {
 }
 
 impl Dwell {
+    /// The delay, milliseconds; 0 opens the panel as the pointer comes in.
+    pub fn set_ms(&mut self, ms: f32) {
+        self.ms = ms.max(0.0);
+    }
+
     /// The pointer moved to (`x`, `y`), layout pixels.
     pub fn motion(&mut self, x: f32, y: f32, now: f32) {
         if !inside(x, y) {
@@ -64,7 +72,7 @@ impl Dwell {
 
     /// How far the wait is, 0..1, while the pointer rests in the corner.
     pub fn progress(&self, now: f32) -> Option<f32> {
-        self.since.map(|t| ((now - t) / DWELL_MS).clamp(0.0, 1.0))
+        self.since.map(|t| if self.ms <= 0.0 { 1.0 } else { ((now - t) / self.ms).clamp(0.0, 1.0) })
     }
 
     pub fn due(&self, now: f32) -> bool {
@@ -73,7 +81,7 @@ impl Dwell {
 
     /// When the wait ends, for the loop's timeout.
     pub fn due_at(&self) -> Option<f32> {
-        self.since.map(|t| t + DWELL_MS)
+        self.since.map(|t| t + self.ms)
     }
 }
 
@@ -92,6 +100,7 @@ mod tests {
     #[test]
     fn two_seconds_at_rest() {
         let mut d = Dwell::default();
+        d.set_ms(2000.0);
         d.motion(10.0, 10.0, 100.0);
         assert_eq!(d.progress(1100.0), Some(0.5));
         assert!(!d.due(2000.0));
@@ -101,8 +110,26 @@ mod tests {
     }
 
     #[test]
+    fn the_delay_is_set() {
+        let mut d = Dwell::default();
+        d.motion(1.0, 1.0, 100.0);
+        assert!(!d.due(599.0));
+        assert!(d.due(600.0), "0.5 s by default");
+        assert_eq!(d.due_at(), Some(600.0));
+        let mut d = Dwell::default();
+        d.set_ms(0.0);
+        d.motion(1.0, 1.0, 100.0);
+        assert_eq!(d.progress(100.0), Some(1.0));
+        assert!(d.due(100.0), "0: at once");
+        d.disarm();
+        d.motion(1.0, 1.0, 200.0);
+        assert!(!d.due(300.0), "still not after a close");
+    }
+
+    #[test]
     fn leaving_keys_and_closing() {
         let mut d = Dwell::default();
+        d.set_ms(2000.0);
         d.motion(10.0, 10.0, 0.0);
         d.motion(40.0, 10.0, 500.0);
         assert_eq!(d.progress(600.0), None, "out of the corner");

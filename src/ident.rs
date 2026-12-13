@@ -56,6 +56,12 @@ pub fn appinfo_id(text: &str) -> Option<String> {
     v.get("id").and_then(|i| i.as_str()).filter(|s| plain_id(s)).map(str::to_string)
 }
 
+/// The `defaultWindowType` of an appinfo.json (Tweaks -> Window type writes it).
+pub fn appinfo_window_type(text: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    v.get("defaultWindowType").and_then(|i| i.as_str()).filter(|s| !s.is_empty()).map(str::to_string)
+}
+
 /// An application ID that is safe in a path and a shell word: letters, digits, dots, dashes and
 /// underscores, not starting with a dot or a dash.
 pub fn plain_id(s: &str) -> bool {
@@ -74,6 +80,9 @@ mod tests {
         assert_eq!(appinfo_id(r#"{"id": "webocu.shades", "type": "native"}"#).as_deref(), Some("webocu.shades"));
         assert_eq!(appinfo_id(r#"{"id": "../etc"}"#), None);
         assert_eq!(appinfo_id("not json"), None);
+        let packaged = include_str!("../pkg/appinfo.json");
+        assert_eq!(appinfo_window_type(packaged).as_deref(), Some("overlay"));
+        assert_eq!(appinfo_window_type(r#"{"id": "x"}"#), None);
         for bad in ["", ".x", "-x", "a b", "a/b", "a;b", "$(id)"] {
             assert!(!plain_id(bad), "{bad}");
         }

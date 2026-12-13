@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Added
+
+- Settings → Appearance → Entrance effect, as in WebOCU Dock: slide from the left (the default), the
+  right, the top or the bottom, fade, pop, none.
+- Settings → Tweaks → Window type (root): writes `defaultWindowType` into the installed
+  `appinfo.json` (`pkg/scripts/window-type.sh`): Popup, Overlay, Card, Minimal, Home, System UI.
+  The app reads it at start; the `windowType` launch param still wins.
+- Settings → General → App mode: Blacklist (the default) or Whitelist, and General → Applications:
+  Read the list again, Live TV, the TV's inputs and the user apps with a switch each (all off at
+  first). In a blacklist the layer goes away over the apps switched on; in a whitelist it shows only
+  over them. The foreground app is asked for every 2 s while the mode can matter.
+- Settings → Tweaks → Corner delay: 0, 0.3, 0.5, 0.7, 1, 2 or 3 s.
+- Settings → Tweaks → Restart check: how often Start with TV looks for the app, Off, 1, 2, 3, 5 or
+  10 s.
+
+### Changed
+
+- The window is an overlay (`"defaultWindowType": "overlay"`; was floating).
+- The panel opens with the focus on ⏻ (was the preset); back from Settings it stays on ⚙.
+- The corner opens the panel after 0.5 s by default (was 2 s); the panel's hint shows the delay set.
+- Start with TV looks every 3 s (was 30 s): the TV closes background apps when a full-screen app
+  starts, and the app is back within seconds. `status` puts a newer daemon script in place of an older
+  copy.
+
 ## [0.1.0] - 2026-12-11
 
 The first version: a dimming and tint layer over any app, with a panel in the top-left corner.
@@ -46,5 +72,6 @@ The first version: a dimming and tint layer over any app, with a panel in the to
   ares-setup-device profile, in the project's own Docker volume. The `tv-*` targets need no `TV=`
   after that. `make tv-list` and `make tv-remove` show and forget bound TVs.
 
-[Unreleased]: https://github.com/webocu/webocu-shades/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/webocu/webocu-shades/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/webocu/webocu-shades/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/webocu/webocu-shades/releases/tag/v0.1.0

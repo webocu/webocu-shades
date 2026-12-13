@@ -2,17 +2,19 @@
 //! top-left corner after LG's Quick Settings to set it. A native webOS app (Rust + SDL2): one
 //! full-screen window that the compositor keeps over the other apps, a floating window that takes no
 //! focus. While the panel is hidden the window takes input only in a 32 px corner, so the remote and
-//! the pointer reach the app below; resting the pointer there for two seconds, a click there, or
-//! launching the app again opens the panel. The panel's ⚙ opens the Settings window (language,
-//! theme, transparency), built as webocu-dock's. At start a ring shows in that corner at once and
-//! shrinks into it, to say where the panel is.
+//! the pointer reach the app below; resting the pointer there (0.5 s, Settings -> Tweaks), a click
+//! there, or launching the app again opens the panel. The panel's ⚙ opens the Settings window
+//! (language, app mode and the app list; theme, transparency, the panel's entrance; window type,
+//! corner delay, restart check), built as webocu-dock's. At start a ring shows in that corner at
+//! once and shrinks into it, to say where the panel is.
 //!
 //!   webocu-shades [params-json]                    on the TV (the app manager passes them)
 //!   webocu-shades --sim <fixtures|sample> [--noroot] [--boot] [--prefs file.json]   desktop simulator
 //!   webocu-shades --sim ... --shot out.png [KEYS]                                   one frame to a PNG
 //!
 //! Launch params (and env): boot true (start without the panel: the autostart daemon), probe true
-//! (SHADES_PROBE=1), windowType floating|overlay|popup|... (SHADES_WINDOW_TYPE), props
+//! (SHADES_PROBE=1), windowType floating|overlay|popup|... (SHADES_WINDOW_TYPE; else appinfo.json's
+//! defaultWindowType, which Tweaks -> Window type writes, else overlay), props
 //! "needFocus=false;name=value" the shell surface's properties, needFocus set to true while the panel
 //! is out (SHADES_PROPS), region corner|none|full while hidden (SHADES_REGION), focus toggle|none
 //! (SHADES_FOCUS), reshow close,minimize (SHADES_RESHOW).
@@ -22,6 +24,7 @@
 
 #[macro_use]
 mod log;
+mod apps;
 mod clock;
 #[cfg(target_arch = "arm")]
 mod compat;
@@ -41,6 +44,7 @@ mod text;
 mod tv;
 mod ui;
 
+use apps::{App, ListState};
 use corner::Dwell;
 use ident::Ident;
 use menu::{MKey, Menu, Out};
@@ -49,7 +53,9 @@ use prefs::{Prefs, RUNNING};
 use schedule::Schedule;
 use serde_json::Value;
 use std::ffi::CString;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use strings::{t, tf};
 use tv::{Fail, Msg, Source};
@@ -139,7 +145,8 @@ fn parse_args(args: &[String], env: impl Fn(&str) -> Option<String>) -> Opts {
     }
     o.probe |= env("SHADES_PROBE").is_some_and(|v| v == "1");
     let pick = |name: &str, given: Option<String>, def: &str| env(name).or(given).unwrap_or_else(|| def.into());
-    o.window_type = pick("SHADES_WINDOW_TYPE", wt, "floating");
+    // Empty: appinfo.json's defaultWindowType (main).
+    o.window_type = env("SHADES_WINDOW_TYPE").or(wt).unwrap_or_default();
     o.props = pick("SHADES_PROPS", props, "needFocus=false");
     o.region = pick("SHADES_REGION", region, "corner");
     o.focus = pick("SHADES_FOCUS", focus, "toggle");
@@ -182,6 +189,19 @@ fn intro_ring(t: f32) -> Option<(f32, f32, f32)> {
     Some((4.0 * k, 40.0 * k, (1.0 - p * p).max(0.0)))
 }
 
+/// What the Settings window needs, out of Main's own fields (so that the menu can be borrowed beside them).
+macro_rules! menu_ctx {
+    ($m:ident) => {
+        menu::Ctx {
+            prefs: &mut $m.prefs,
+            version: VERSION,
+            window_type: &$m.appinfo_type,
+            apps: &$m.apps,
+            apps_state: $m.apps_state,
+        }
+    };
+}
+
 struct Main {
     win: *mut sdl::Window,
     ren: *mut sdl::Renderer,
@@ -193,6 +213,25 @@ struct Main {
     /// When to bake the Settings window's background ahead.
     prebake_at: Option<f32>,
     dwell: Dwell,
+    /// What appinfo.json says of the window type (Tweaks -> Window type).
+    appinfo_type: String,
+    /// This app's id (left out of the list, and no change when it is in the foreground).
+    own_id: String,
+    /// General -> Applications: the list (the cache of the last start until it is read again).
+    apps: Vec<App>,
+    apps_state: ListState,
+    /// Where the list is kept between starts (none in the simulator).
+    apps_cache: Option<String>,
+    /// Read since the start; being read; a toast when it comes (Read the list again).
+    apps_read: bool,
+    apps_busy: bool,
+    apps_toast: bool,
+    /// The foreground app as last polled ("" for none), and whether the layer may show over it.
+    foreground: Option<String>,
+    layer_ok: bool,
+    /// The poller asks while this is set (the app mode needs it); it is started once.
+    watch: Arc<AtomicBool>,
+    watching: bool,
     schedule: Schedule,
     source: Source,
     tx: Sender<Msg>,
@@ -254,8 +293,56 @@ impl Main {
         self.apply_language();
         self.ui.set_palette(self.prefs.palette());
         self.ui.opacity = self.prefs.opacity();
+        self.dwell.set_ms(self.prefs.corner_ms());
+        self.update_filter();
         self.schedule_save();
         self.dirty = true;
+    }
+
+    /// General -> Applications wants the list: read it once a start, or again when asked.
+    fn refresh_apps(&mut self, asked: bool) {
+        self.apps_toast |= asked;
+        if self.apps_busy || (self.apps_read && !asked) {
+            return;
+        }
+        self.apps_busy = true;
+        if self.apps.is_empty() {
+            self.apps_state = ListState::Loading;
+        }
+        let (id, cache) = (self.own_id.clone(), self.apps_cache.clone());
+        self.spawn(move |s, tx| s.apps(&id, cache.as_deref(), tx));
+    }
+
+    /// The app mode: whether the foreground app is to be watched, and the layer over it.
+    fn update_filter(&mut self) {
+        let need = apps::filtering(self.prefs.choice("appMode"), self.prefs.any_app_on());
+        self.watch.store(need, Ordering::Relaxed);
+        if need && !self.watching {
+            self.watching = true;
+            let watch = self.watch.clone();
+            self.spawn(move |s, tx| s.watch_foreground(watch, tx));
+        }
+        self.update_layer();
+    }
+
+    fn update_layer(&mut self) {
+        let mode = self.prefs.choice("appMode");
+        let ok = if !apps::filtering(mode, self.prefs.any_app_on()) {
+            true
+        } else {
+            let p = &self.prefs;
+            apps::layer_allowed(mode, self.foreground.as_deref(), &self.own_id, |id| p.app_on(id))
+                .unwrap_or(self.layer_ok)
+        };
+        if ok != self.layer_ok {
+            log!(
+                "app mode: layer {} over '{}'",
+                if ok { "shown" } else { "hidden" },
+                self.foreground.as_deref().unwrap_or("?")
+            );
+            self.layer_ok = ok;
+            self.dirty = true;
+        }
     }
 
     fn schedule_save(&mut self) {
@@ -322,6 +409,40 @@ impl Main {
                 self.dirty = true;
             }
             Msg::Baked(key, img) => self.ui.put_background(key, &img),
+            Msg::WindowType(Ok(v)) => {
+                log!("appinfo.json: defaultWindowType {v}");
+                self.appinfo_type = v;
+                self.ui.toast(&t("toast.windowType"), self.now());
+                self.dirty = true;
+            }
+            Msg::WindowType(Err(f)) => self.report(&f),
+            Msg::Apps(r) => {
+                self.apps_busy = false;
+                let toast = std::mem::take(&mut self.apps_toast);
+                match r {
+                    Ok(list) => {
+                        self.apps = list;
+                        self.apps_state = ListState::Ready;
+                        self.apps_read = true;
+                        if toast {
+                            self.ui.toast(&t("apps.refreshed"), self.now());
+                        }
+                    }
+                    Err(f) => {
+                        self.apps_state = if self.apps.is_empty() { ListState::Failed } else { ListState::Ready };
+                        if toast {
+                            self.report(&f);
+                        } else {
+                            log!("apps: {f:?}");
+                        }
+                    }
+                }
+                self.dirty = true;
+            }
+            Msg::Foreground(id) => {
+                self.foreground = Some(id);
+                self.update_layer();
+            }
             Msg::Autostart { asked, result } => {
                 self.autostart_busy = false;
                 match result {
@@ -534,6 +655,15 @@ impl Main {
                 self.dirty = true;
             }
             Out::Leave => self.close_panel("a click beside Settings"),
+            Out::Refresh { asked } => {
+                self.refresh_apps(asked);
+                self.dirty = true;
+            }
+            Out::WindowType(v) => {
+                log!("window type {v}");
+                self.spawn(move |s, tx| s.window_type(v, tx));
+                self.dirty = true;
+            }
         }
     }
 
@@ -624,7 +754,7 @@ impl Main {
                 Key::Back => MKey::Back,
             };
             let now = self.now();
-            let out = self.menu.key(mk, &mut menu::Ctx { prefs: &mut self.prefs, version: VERSION }, now);
+            let out = self.menu.key(mk, &mut menu_ctx!(self), now);
             return self.menu_out(out);
         }
         let act = self.panel.key(k, &mut self.prefs);
@@ -637,7 +767,7 @@ impl Main {
         let now = self.now();
         if self.menu_open {
             self.last_input = now;
-            let out = self.menu.pointer(x, y, false, &mut menu::Ctx { prefs: &mut self.prefs, version: VERSION }, now);
+            let out = self.menu.pointer(x, y, false, &mut menu_ctx!(self), now);
             self.menu_out(out);
         } else if self.open {
             self.last_input = now;
@@ -658,7 +788,7 @@ impl Main {
         if self.menu_open {
             let now = self.now();
             self.last_input = now;
-            let out = self.menu.pointer(x, y, true, &mut menu::Ctx { prefs: &mut self.prefs, version: VERSION }, now);
+            let out = self.menu.pointer(x, y, true, &mut menu_ctx!(self), now);
             self.menu_out(out);
         } else if self.open {
             self.last_input = self.now();
@@ -753,7 +883,7 @@ impl Main {
     fn draw(&mut self, now: f32) {
         self.ui.tick(now);
         let look = self.prefs.look();
-        let shown = self.prefs.on("on") && !self.dark;
+        let shown = self.prefs.on("on") && !self.dark && self.layer_ok;
         let whole = rect(0.0, 0.0, LAYOUT_W, LAYOUT_H);
         // Transparency is the panels': the picture, the layer and the corner's ring stay whole.
         self.ui.opacity = 1.0;
@@ -790,7 +920,7 @@ impl Main {
         }
         self.ui.opacity = self.prefs.opacity();
         if self.menu_open {
-            self.menu.draw(&mut self.ui, &menu::Ctx { prefs: &mut self.prefs, version: VERSION }, now);
+            self.menu.draw(&mut self.ui, &menu_ctx!(self), now);
         } else if self.open {
             let tv = TvState { autostart_busy: self.autostart_busy, eco_known: self.eco_known };
             self.panel.draw(&mut self.ui, &self.prefs, now, tv);
@@ -911,7 +1041,8 @@ impl Main {
     }
 
     /// --shot: the panel out, then the keys (U D L R, O = OK, B = Back, H = hide the panel, P = screen
-    /// off/on, W = the timers that are due, then wait for the workers, M<x>,<y> = the pointer, C = a click, I = the start ring from
+    /// off/on, W = the timers that are due, then wait for the workers, M<x>,<y> = the pointer, C = a click,
+    /// F<id> = the foreground app, I = the start ring from
     /// here, T<ms> = the frame that long after the last key, else every transition finished), saved as
     /// a PNG.
     fn shot(&mut self, out: &str, keys: &[String]) {
@@ -947,6 +1078,14 @@ impl Main {
                     let now = self.now();
                     self.timers(now);
                     self.settle(Duration::from_millis(1500));
+                    continue;
+                }
+                s if s.starts_with('F') => {
+                    // The foreground app, as the poller would see it.
+                    if let Source::Sim(sim) = &self.source {
+                        sim.lock().unwrap().foreground = s[1..].to_string();
+                    }
+                    self.handle_msg(Msg::Foreground(s[1..].to_string()));
                     continue;
                 }
                 "I" => {
@@ -1039,7 +1178,7 @@ fn probe(ren: *mut sdl::Renderer, opts: &Opts, win: (i32, i32)) {
 }
 
 fn main() {
-    let opts = parse_opts();
+    let mut opts = parse_opts();
     let on_tv = opts.sim.is_none();
     let shot = opts.shot.is_some();
     let ident = if on_tv { Ident::on_tv() } else { Ident::new(ident::DEFAULT_ID.into(), ident::exe_dir()) };
@@ -1052,6 +1191,22 @@ fn main() {
         std::process::id(),
         std::env::args().skip(1).collect::<Vec<_>>()
     );
+
+    // The window type: the launch param's, else what appinfo.json says (Tweaks -> Window type).
+    let appinfo_type = on_tv
+        .then(|| std::fs::read_to_string(format!("{}/appinfo.json", ident.jail_dir)).ok())
+        .flatten()
+        .and_then(|s| ident::appinfo_window_type(&s))
+        .unwrap_or_else(|| "overlay".into());
+    if opts.window_type.is_empty() {
+        opts.window_type = appinfo_type.clone();
+    }
+    log!("window type {} (appinfo.json: {appinfo_type})", opts.window_type);
+    // General -> Applications: the list of the last start, beside the settings.
+    let apps_cache = on_tv.then(|| {
+        let dir = std::path::Path::new(&ident.prefs).parent().map(|d| d.to_string_lossy().into_owned());
+        format!("{}/apps.json", dir.unwrap_or_else(|| ".".into()))
+    });
 
     let source = match on_tv {
         true => Source::Tv { root_dir: ident.root_dir.clone(), jail_dir: ident.jail_dir.clone() },
@@ -1170,6 +1325,22 @@ fn main() {
         menu_open: false,
         prebake_at: None,
         dwell: Dwell::default(),
+        appinfo_type,
+        own_id: ident.id.clone(),
+        apps: apps_cache
+            .as_deref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|s| apps::from_json(&s))
+            .unwrap_or_default(),
+        apps_state: ListState::Loading,
+        apps_cache,
+        apps_read: false,
+        apps_busy: false,
+        apps_toast: false,
+        foreground: None,
+        layer_ok: true,
+        watch: Arc::new(AtomicBool::new(false)),
+        watching: false,
         schedule: Schedule::default(),
         source,
         tx,
@@ -1201,6 +1372,8 @@ fn main() {
         frames: 0,
     };
     m.ui.opacity = m.prefs.opacity();
+    m.dwell.set_ms(m.prefs.corner_ms());
+    m.update_filter();
     if !shot {
         // At once, before the TV's language is asked (up to LOCALE_BUDGET at the first start): the
         // layer and the start ring.
@@ -1255,10 +1428,7 @@ mod tests {
     #[test]
     fn params_env_and_defaults() {
         let o = parse_args(&[], |_| None);
-        assert_eq!(
-            (o.window_type.as_str(), o.props.as_str(), o.region.as_str()),
-            ("floating", "needFocus=false", "corner")
-        );
+        assert_eq!((o.window_type.as_str(), o.props.as_str(), o.region.as_str()), ("", "needFocus=false", "corner"));
         assert_eq!((o.focus.as_str(), o.reshow.as_str(), o.boot, o.probe), ("toggle", "close", false, false));
         let p =
             r#"{"probe":true,"boot":true,"windowType":"overlay","props":"keepWindowOnAppSwitch=true","region":"none"}"#;

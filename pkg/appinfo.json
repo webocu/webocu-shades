@@ -9,7 +9,7 @@
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
   "iconColor": "#303030",
-  "defaultWindowType": "floating",
+  "defaultWindowType": "overlay",
   "transparent": true,
   "noSplashOnLaunch": true,
   "spinnerOnLaunch": false

@@ -43,13 +43,13 @@ Launching the app shows the layer and the panel. At every start (the autostart t
 top-left corner at once and shrinks into it: that is where the panel lives. The panel hides after
 Back, a click beside it, or 15 s without a key; the layer stays. It comes back when:
 
-- the pointer rests in the top-left corner of the screen for 2 s (a ring grows there while it waits),
-  or clicks there;
+- the pointer rests in the top-left corner of the screen for 0.5 s (Settings → Tweaks → Corner delay;
+  a ring grows there while it waits), or clicks there;
 - the app is launched again (from the launcher, or a key bound to it, as Input Hook can).
 
 | Tile | What it does |
 |---|---|
-| ⚙ | the Settings window: the app's language, theme and transparency (see [Settings](#settings)) |
+| ⚙ | the Settings window: the app's language, theme, transparency, the panel's entrance and the tweaks (see [Settings](#settings)) |
 | ⏻ | the layer on or off |
 | ✕ | closes the app: the layer goes, and Start with TV leaves it closed until the next boot |
 | Mode | Night (40 %, amber 30 %), Cinema (25 %), Reading (15 %, warm 20 %), Red night (55 %, red 45 %), Evening (25 %, orange 30 %), Dark room (60 %), Soft (10 %), Vintage (20 %, sepia 40 %), Cool (15 %, blue 15 %), Custom |
@@ -73,8 +73,9 @@ of the open one.
 
 | Section | Rows |
 |---|---|
-| General | Language: the TV's (the default) or English, Русский, Deutsch, Español, Français, Polski, Српски, Українська |
-| Appearance | Dark mode, Contrast theme (plain black or white, the focus in the accent), Accent colour (WebOCU Dock's 28; Amber by default), Transparency (0–70 %, as in WebOCU Settings: how much of the picture shows through the panel, the Settings window and the toast; the layer itself takes none) |
+| General | Language: the TV's (the default) or English, Русский, Deutsch, Español, Français, Polski, Српски, Українська. App mode: Blacklist (the default: no layer while an app switched on in Applications is in the foreground) or Whitelist (the layer only while one is). Applications: Read the list again, then Live TV, the TV's inputs and the user apps, each with a switch, all off at first (a new app too) |
+| Appearance | Dark mode, Contrast theme (plain black or white, the focus in the accent), Accent colour (WebOCU Dock's 28; Amber by default), Transparency (0–70 %, as in WebOCU Settings: how much of the picture shows through the panel, the Settings window and the toast; the layer itself takes none), Entrance effect (as in WebOCU Dock: slide from the left (the default), the right, the top or the bottom, fade, pop, none) |
+| Tweaks | Window type (root): `defaultWindowType` in the installed `appinfo.json`: Popup, Overlay (the packaged one), Card, and Minimal, Home, System UI marked "danger!"; it applies when the app starts again, and reinstalling the ipk puts Overlay back. Corner delay: 0, 0.3, 0.5 (the default), 0.7, 1, 2 or 3 s. Restart check: how often Start with TV looks, Off, 1, 2, 3 (the default), 5 or 10 s |
 | About | the version, the author, the licence, what the app uses |
 
 The theme colours the panel, the toast, the corner's ring and the Settings window. Remote: on the
@@ -86,11 +87,16 @@ panel. Pointer: hover, click, the wheel scrolls; a click beside the window close
 
 ## How it works
 
-- **One window over everything.** A full-screen `_WEBOS_WINDOW_TYPE_FLOATING` window with an alpha
-  channel (`"transparent": true`, `"defaultWindowType": "floating"`). The layer is the window's clear
+- **One window over everything.** A full-screen `_WEBOS_WINDOW_TYPE_OVERLAY` window with an alpha
+  channel (`"transparent": true`, `"defaultWindowType": "overlay"`). The layer is the window's clear
   colour, premultiplied as the compositor blends it: dimming `d` and a tint `c` at strength `s` give
   alpha `1 − (1 − d)(1 − s)` and colour `c·s`, so the picture under it becomes
   `picture·(1 − d)(1 − s) + c·s`. Frames are drawn only when something changes.
+- **The app mode.** While it can matter (Whitelist, or an app switched on) the app asks the app
+  manager for the foreground app every 2 s (`getForegroundAppInfo`, as the app, else as root through
+  the Homebrew Channel) and takes the layer away or brings it back. The panel and the corner work
+  over every app. The list is the launch points and the TV's inputs (`eim/getAllInputStatus`), kept
+  in the app's data folder (`apps.json`) between starts.
 - **Input through the layer.** While the panel is hidden the window asks for no focus
   (`needFocus=false`) and takes input only in a 32 px corner (its input region): keys and clicks go to
   the app below. When the panel opens, the whole window takes input and the focus; when it closes,
@@ -111,9 +117,12 @@ panel. Pointer: hover, click, the wheel scrolls; a click beside the window close
 - **Start with TV** (`pkg/scripts/autostart.sh`, as root). `on` copies the script into the app's data
   folder and links it as `/var/lib/webosbrew/init.d/00_webocu_shades_autostart` (no dot: older BusyBox run-parts
   skip such names). At boot the link starts a daemon in the background and returns. The daemon waits
-  for the app manager and launches the app with `{"boot":true}`, then every 30 s launches it again if
-  its process is gone, unless the user closed it with ✕ (`"running":false` in the settings) or the
-  screen is dark. When the app is uninstalled the daemon removes its link and its copy.
+  for the app manager and launches the app with `{"boot":true}`, then launches it again if its process
+  is gone, unless the user closed it with ✕ (`"running":false` in the settings) or the screen is dark.
+  It looks every 3 s, or as Tweaks → Restart check says (`appWatchStep`, read from the settings on
+  every round; Off leaves only the start at boot). The TV closes background apps when a full-screen
+  app starts, and this brings the app back. When the app is uninstalled the daemon removes its link
+  and its copy. After an update the app's `status` call puts the new script in place of the old copy.
 - **Settings** are `/media/developer/apps/var/lib/webocu/webocu.shades/settings.json`; the log is
   `/tmp/webocu-shades.log` in the jail, the daemon's `autostart.log` next to the settings.
 - **Strings** are `assets/strings.tsv` (en ru de es fr pl sr uk); the language is the one chosen in
@@ -167,7 +176,7 @@ used.
 | `make tv-state` | read only: the foreground app, the power state, the app's memory |
 | `make tv-log` | read only: the app's log and the autostart daemon's |
 | `make deploy` | builds, installs and launches the ipk |
-| `make tv-probe WT=floating PROPS="needFocus=false" REGION=corner` | restarts the app with a red layer, a white corner and every SDL event in the log |
+| `make tv-probe WT=overlay PROPS="needFocus=false" REGION=corner` | restarts the app with a red layer, a white corner and every SDL event in the log |
 | `make tv-launch`, `make tv-close`, `make tv-install`, `make tv-uninstall` | the app on the TV |
 | `make tv-shot`, `make tv-key K=DOWN` | a screenshot into `build/tv.jpg` (it writes a file in the TV's `/tmp`), or a remote key press |
 
@@ -176,7 +185,7 @@ Launch params (and environment variables, for a manual start):
 | Param | Environment | Values |
 |---|---|---|
 | `boot` | | `true`: start without the panel (the autostart daemon) |
-| `windowType` | `SHADES_WINDOW_TYPE` | `floating` (the default), `overlay`, `popup`, `card` or a `_WEBOS_…` value |
+| `windowType` | `SHADES_WINDOW_TYPE` | `overlay`, `popup`, `card`, `floating` or a `_WEBOS_…` value; by default the installed `appinfo.json`'s `defaultWindowType` (Tweaks → Window type), else `overlay` |
 | `props` | `SHADES_PROPS` | the shell surface's properties, `name=value;…`; `needFocus` is set to true while the panel is out (default `needFocus=false`) |
 | `region` | `SHADES_REGION` | the input region while the panel is hidden: `corner` (the default), `none`, `full` |
 | `focus` | `SHADES_FOCUS` | `toggle` (the default): set needFocus again when the hidden window gets the focus or a key; `none` |
@@ -189,6 +198,6 @@ Launch params (and environment variables, for a manual start):
 and Tint held, the layer in each preset over the made-up picture, the corner's wait, the panel
 hidden; the Settings window (each section, the language and accent lists, Back to the panel) in the
 dark, light and contrast themes and in Russian;
-`autostart.sh` against a made-up tree under busybox sh and dash.
+`autostart.sh` and `window-type.sh` against a made-up tree under busybox sh and dash.
 
-**On the TV:** checked by hand before 0.1.0.
+**On the TV:** checked by hand before 0.1.0 and 0.2.0 (webOS Hub, webOS TV Lite 7.4).

@@ -1,5 +1,7 @@
-//! The TV: its energy saving (Eco), the autostart link (scripts/autostart.sh as root) and its UTC offset. Every
-//! call runs on a worker thread and answers through a Msg.
+//! The TV: its energy saving (Eco), the autostart link (scripts/autostart.sh as root), the app's window
+//! type in its appinfo.json (scripts/window-type.sh as root), the apps and the inputs (Settings ->
+//! General -> Applications), the foreground app (polled while the app mode needs it) and its UTC
+//! offset. Every call runs on a worker thread and answers through a Msg.
 //!
 //! Each request goes the way the other webocu apps' go: the TV's endpoint as the app itself (a
 //! Developer Mode app in its jail), and when the TV refuses, the same request as root through the
@@ -9,13 +11,23 @@
 //!
 //! The simulator has no bus: Source::Sim answers like a TV, with or without root (--noroot).
 
+use crate::apps::{self, App};
 use crate::luna::{self, Exec};
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const CALL: Duration = Duration::from_secs(5);
+/// The foreground app is asked this often while the app mode needs it.
+const FOREGROUND_POLL: Duration = Duration::from_secs(2);
+const LAUNCH_POINTS: [&str; 2] = [
+    "luna://com.webos.service.applicationmanager/listLaunchPoints",
+    "luna://com.webos.applicationManager/listLaunchPoints",
+];
+const INPUTS: &str = "luna://com.webos.service.eim/getAllInputStatus";
+const FOREGROUND: &str = "luna://com.webos.service.applicationmanager/getForegroundAppInfo";
 const ROOT: Duration = Duration::from_secs(20);
 
 const SETTINGS: [&str; 2] = ["luna://com.webos.settingsservice", "luna://com.webos.service.settings"];
@@ -42,6 +54,12 @@ pub enum Msg {
     /// The autostart link is there (true) or not, after `on`, `off` or `status`; `asked`: the user
     /// switched it (status checks answer quietly).
     Autostart { asked: bool, result: Result<bool, Fail> },
+    /// General -> Applications: the list, or why there is none.
+    Apps(Result<Vec<App>, Fail>),
+    /// The foreground app changed ("" for none).
+    Foreground(String),
+    /// Tweaks -> Window type: what appinfo.json says now, after window-type.sh.
+    WindowType(Result<String, Fail>),
     /// The Settings window's background, baked ahead on a worker.
     Baked(crate::ui::BackKey, crate::paint::Rgba),
 }
@@ -51,6 +69,8 @@ pub struct SimTv {
     pub root: bool,
     energy: String,
     autostart: bool,
+    /// The foreground app (`make shot` sets it with F<id>).
+    pub foreground: String,
 }
 
 #[derive(Clone)]
@@ -193,8 +213,17 @@ fn root_script(root_dir: &str, jail_dir: &str, script: &str) -> String {
     )
 }
 
+/// window-type.sh's last line: "ok <type>", "error <why>".
+pub fn window_type_answer(stdout: &str) -> Result<String, Fail> {
+    let last = stdout.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("");
+    match last.strip_prefix("ok ") {
+        Some(t) if !t.trim().is_empty() => Ok(t.trim().to_string()),
+        _ => Err(Fail::Failed(last.strip_prefix("error ").unwrap_or(last).chars().take(200).collect())),
+    }
+}
+
 /// autostart.sh's last line: "ok on", "ok off", "error <why>".
-pub fn autostart_answer(stdout: &str) -> Result<bool, Fail> {
+pub fn on_off_answer(stdout: &str) -> Result<bool, Fail> {
     let last = stdout.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("");
     match last {
         "ok on" => Ok(true),
@@ -205,7 +234,12 @@ pub fn autostart_answer(stdout: &str) -> Result<bool, Fail> {
 
 impl Source {
     pub fn sim(root: bool) -> Source {
-        Source::Sim(Arc::new(Mutex::new(SimTv { root, energy: "off".into(), autostart: false })))
+        Source::Sim(Arc::new(Mutex::new(SimTv {
+            root,
+            energy: "off".into(),
+            autostart: false,
+            foreground: String::new(),
+        })))
     }
 
     pub fn is_sim(&self) -> bool {
@@ -258,15 +292,15 @@ impl Source {
         }
     }
 
-    /// autostart.sh on|off|status as root.
-    pub fn autostart(&self, arg: &'static str, asked: bool, tx: &Sender<Msg>) {
-        let result = match self {
+    /// A package script that takes on|off|status, as root; the state it answers.
+    fn on_off(&self, script: &str, arg: &str, sim: impl FnOnce(&mut SimTv) -> &mut bool) -> Result<bool, Fail> {
+        match self {
             Source::Tv { root_dir, jail_dir } => {
-                let cmd = format!("{} {arg}", root_script(root_dir, jail_dir, "autostart.sh"));
+                let cmd = format!("{} {arg}", root_script(root_dir, jail_dir, script));
                 match luna::root_exec(&cmd, ROOT) {
                     Ok(out) => {
-                        crate::log!("autostart {arg}: {} {}", out.stdout.trim(), out.stderr.trim());
-                        autostart_answer(&out.stdout)
+                        crate::log!("{script} {arg}: {} {}", out.stdout.trim(), out.stderr.trim());
+                        on_off_answer(&out.stdout)
                     }
                     Err(e) => Err(Fail::NeedRoot(e)),
                 }
@@ -274,18 +308,137 @@ impl Source {
             Source::Sim(s) => {
                 let mut s = s.lock().unwrap();
                 if !s.root {
-                    Err(Fail::NeedRoot("simulator: no root".into()))
-                } else {
-                    match arg {
-                        "on" => s.autostart = true,
-                        "off" => s.autostart = false,
-                        _ => {}
+                    return Err(Fail::NeedRoot("simulator: no root".into()));
+                }
+                let state = sim(&mut s);
+                match arg {
+                    "on" => *state = true,
+                    "off" => *state = false,
+                    _ => {}
+                }
+                Ok(*state)
+            }
+        }
+    }
+
+    /// autostart.sh on|off|status as root.
+    pub fn autostart(&self, arg: &'static str, asked: bool, tx: &Sender<Msg>) {
+        let result = self.on_off("autostart.sh", arg, |s| &mut s.autostart);
+        send(tx, Msg::Autostart { asked, result });
+    }
+
+    /// General -> Applications: the launch points and the inputs, as the app, else as root. The
+    /// list is kept in `cache` for the next start.
+    pub fn apps(&self, own_id: &str, cache: Option<&str>, tx: &Sender<Msg>) {
+        let result = match self {
+            Source::Tv { .. } => {
+                let lp: Vec<Cand> = LAUNCH_POINTS.iter().map(|u| cand(*u, json!({}))).collect();
+                let list = TV_BUS.read(&lp, |v| apps::entries(&v.to_string()).ok());
+                list.map(|list| {
+                    let inputs = TV_BUS
+                        .read(&[cand(INPUTS, json!({}))], |v| v.get("devices").map(|_| apps::inputs(&v.to_string())))
+                        .unwrap_or_else(|e| {
+                            crate::log!("inputs: {e:?}");
+                            Vec::new()
+                        });
+                    apps::build(&list, inputs, own_id)
+                })
+            }
+            Source::Sim(s) => {
+                std::thread::sleep(Duration::from_millis(200));
+                let lp = json!([
+                    {"id": "netflix", "title": "Netflix"},
+                    {"id": "youtube.leanback.v4", "title": "YouTube"},
+                    {"id": "com.webos.app.livetv", "title": "Live TV", "removable": false},
+                    {"id": crate::ident::DEFAULT_ID, "title": "Shades"},
+                ]);
+                let ins = apps::inputs(r#"{"devices":[{"appId":"com.webos.app.hdmi1","label":"HDMI 1","port":1}]}"#);
+                let _ = s;
+                Ok(apps::build(lp.as_array().unwrap(), ins, own_id))
+            }
+        };
+        if let (Ok(list), Some(path)) = (&result, cache) {
+            if let Err(e) = std::fs::write(path, apps::to_json(list)) {
+                crate::log!("apps cache {path}: {e}");
+            }
+        }
+        if let Ok(list) = &result {
+            crate::log!("apps: {}", list.len());
+        }
+        send(tx, Msg::Apps(result));
+    }
+
+    /// Asks for the foreground app every FOREGROUND_POLL while `wanted` is set, as the app, else as
+    /// root (whichever answered first is kept), and says when it changes. Ends when neither answers.
+    pub fn watch_foreground(&self, wanted: Arc<AtomicBool>, tx: &Sender<Msg>) {
+        let mut last: Option<String> = None;
+        let mut as_root: Option<bool> = None;
+        loop {
+            if wanted.load(Ordering::Relaxed) {
+                let fg = match self {
+                    Source::Sim(s) => Some(s.lock().unwrap().foreground.clone()),
+                    Source::Tv { .. } => {
+                        let direct = || tv_direct(FOREGROUND, "{}").ok().and_then(|v| apps::foreground(&v.to_string()));
+                        let root = || {
+                            TV_BUS.as_root(&[cand(FOREGROUND, json!({}))], false).ok().and_then(|r| {
+                                r.iter().filter(|v| luna_ok(v)).find_map(|v| apps::foreground(&v.to_string()))
+                            })
+                        };
+                        match as_root {
+                            Some(false) => direct(),
+                            Some(true) => root(),
+                            None => {
+                                let (fg, how) = match direct() {
+                                    Some(fg) => (Some(fg), false),
+                                    None => (root(), true),
+                                };
+                                if fg.is_none() {
+                                    crate::log!("foreground app: no answer as the app or as root; the app mode is off");
+                                    return;
+                                }
+                                crate::log!("foreground app: asked {}", if how { "as root" } else { "as the app" });
+                                as_root = Some(how);
+                                fg
+                            }
+                        }
                     }
-                    Ok(s.autostart)
+                };
+                if let Some(fg) = fg {
+                    if last.as_deref() != Some(fg.as_str()) {
+                        crate::log!("foreground app '{fg}'");
+                        last = Some(fg.clone());
+                        send(tx, Msg::Foreground(fg));
+                    }
+                }
+            } else {
+                last = None;
+            }
+            std::thread::sleep(FOREGROUND_POLL);
+        }
+    }
+
+    /// window-type.sh <type> as root: appinfo.json's defaultWindowType, for the next start.
+    pub fn window_type(&self, value: &str, tx: &Sender<Msg>) {
+        let result = match self {
+            Source::Tv { root_dir, jail_dir } => {
+                let cmd = format!("{} {}", root_script(root_dir, jail_dir, "window-type.sh"), luna::quote(value));
+                match luna::root_exec(&cmd, ROOT) {
+                    Ok(out) => {
+                        crate::log!("window type {value}: {} {}", out.stdout.trim(), out.stderr.trim());
+                        window_type_answer(&out.stdout)
+                    }
+                    Err(e) => Err(Fail::NeedRoot(e)),
+                }
+            }
+            Source::Sim(s) => {
+                if s.lock().unwrap().root {
+                    Ok(value.to_string())
+                } else {
+                    Err(Fail::NeedRoot("simulator: no root".into()))
                 }
             }
         };
-        send(tx, Msg::Autostart { asked, result });
+        send(tx, Msg::WindowType(result));
     }
 }
 
@@ -305,12 +458,20 @@ mod tests {
 
     #[test]
     fn autostart_answers() {
-        assert_eq!(autostart_answer("linked\nok on\n"), Ok(true));
-        assert_eq!(autostart_answer("ok off"), Ok(false));
-        assert_eq!(autostart_answer("error no init.d"), Err(Fail::Failed("no init.d".into())));
-        assert!(autostart_answer("").is_err());
+        assert_eq!(on_off_answer("linked\nok on\n"), Ok(true));
+        assert_eq!(on_off_answer("ok off"), Ok(false));
+        assert_eq!(on_off_answer("error no init.d"), Err(Fail::Failed("no init.d".into())));
+        assert!(on_off_answer("").is_err());
         let cmd = root_script("/root/app", "/jail/app", "autostart.sh");
         assert!(cmd.starts_with("run() {") && cmd.contains("'/root/app' '/jail/app'"), "{cmd}");
+    }
+
+    #[test]
+    fn window_type_answers() {
+        assert_eq!(window_type_answer("defaultWindowType: floating -> popup\nok popup\n"), Ok("popup".into()));
+        assert_eq!(window_type_answer("error bad type"), Err(Fail::Failed("bad type".into())));
+        assert!(window_type_answer("ok ").is_err());
+        assert!(window_type_answer("").is_err());
     }
 
     #[test]

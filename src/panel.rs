@@ -14,8 +14,8 @@ use crate::ease;
 use crate::prefs::{self, on_accent, Kind, Palette, Prefs, ECO};
 use crate::sdl::FRect;
 use crate::shade;
-use crate::strings::t;
-use crate::ui::{contains, rect, Ui, W400, W600, W700};
+use crate::strings::{seconds, t, tf};
+use crate::ui::{contains, rect, Ui, LAYOUT_H, LAYOUT_W, NO_TF, W400, W600, W700};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Item {
@@ -150,9 +150,9 @@ impl Panel {
         ROWS[self.row][self.col]
     }
 
-    /// The panel comes out: the focus on the preset, nothing held.
+    /// The panel comes out: the focus on ⏻, nothing held.
     pub fn open(&mut self, now: f32) {
-        self.open_on(now, Preset);
+        self.open_on(now, Power);
     }
 
     /// The panel comes out with the focus on `item` (⚙, back from Settings).
@@ -277,16 +277,17 @@ impl Panel {
     // ------------------------------------------------------------------ drawing ---
 
     pub fn draw(&mut self, ui: &mut Ui, p: &Prefs, now: f32, tv: TvState) {
-        let k = 1.0 - ease::out_quart(((now - self.open_at) / ENTER_MS).clamp(0.0, 1.0));
-        let alpha = ((now - self.open_at) / FADE_MS).clamp(0.0, 1.0);
-        ui.set_tf([-(W + X0) * k, 0.0, 1.0, 0.0, 0.0]);
         let pal = ui.pal;
         let inner = W - 2.0 * PAD;
-        let hint = ui.wrap(&t("panel.hint"), 20.0, W400, inner);
+        let delay = p.choice("appCornerDelay");
+        let hint = if delay == "0" { t("panel.hint.now") } else { tf("panel.hint", &[("sec", &seconds(delay))]) };
+        let hint = ui.wrap(&hint, 20.0, W400, inner);
         let rows = (ROWS.len() - 2) as f32;
         let grid_h = rows * TILE_H + (rows - 1.0) * GAP;
         let h = PAD + HEAD_H + GAP + PILL_H + GAP + grid_h + GAP + hint.len() as f32 * 26.0 + PAD;
         self.area = rect(X0, Y0, W, h);
+        let (tf, alpha) = entrance(p.choice("appEffect"), now - self.open_at, h);
+        ui.set_tf(tf);
         ui.panel_back(self.area, 28.0, alpha);
         self.targets.clear();
         let focus = self.focus();
@@ -358,7 +359,7 @@ impl Panel {
             ui.put(line, 20.0, W400, x, base, pal.mute, alpha);
             base += 26.0;
         }
-        ui.set_tf(crate::ui::NO_TF);
+        ui.set_tf(NO_TF);
     }
 
     /// The focus ring round an item: the theme's focus colour, the accent while the item is held.
@@ -525,6 +526,27 @@ fn set_from_bar(item: Item, frac: f32, p: &mut Prefs) -> Act {
     Act::Look
 }
 
+/// Where the entrance has the panel `t` ms after it began (Appearance -> Entrance effect, as
+/// webocu-dock's): translation, scale and the scale's origin, and its opacity. The panel comes from
+/// behind its edge (the left) by default; from the right, the top or the bottom; or fades, or grows a
+/// little from its edge. `h`: the panel's height.
+fn entrance(effect: &str, t: f32, h: f32) -> ([f32; 5], f32) {
+    if effect == "none" {
+        return (NO_TF, 1.0);
+    }
+    let k = 1.0 - ease::out_quart((t / ENTER_MS).clamp(0.0, 1.0));
+    let alpha = (t / FADE_MS).clamp(0.0, 1.0);
+    let tf = match effect {
+        "opposite" => [(LAYOUT_W - X0) * k, 0.0, 1.0, 0.0, 0.0],
+        "top" => [0.0, -(h + Y0) * k, 1.0, 0.0, 0.0],
+        "bottom" => [0.0, (LAYOUT_H - Y0) * k, 1.0, 0.0, 0.0],
+        "fade" => NO_TF,
+        "pop" => [0.0, 0.0, 1.0 - 0.15 * k, X0, Y0 + h / 2.0],
+        _ => [-(W + X0) * k, 0.0, 1.0, 0.0, 0.0],
+    };
+    (tf, alpha)
+}
+
 /// A row of `n` dots centred on `cx` within `room` pixels, the `at`-th lit and larger (LG's choice
 /// indicator); many values close up.
 fn dots(ui: &mut Ui, pal: &Palette, cx: f32, cy: f32, room: f32, n: usize, at: usize, alpha: f32) {
@@ -551,8 +573,17 @@ mod tests {
 
     fn panel() -> (Panel, Prefs) {
         let mut pn = Panel::default();
-        pn.open(0.0);
+        pn.open_on(0.0, Preset);
         (pn, Prefs::load(None))
+    }
+
+    #[test]
+    fn opens_on_power() {
+        let mut pn = Panel::default();
+        pn.open(0.0);
+        assert_eq!(pn.focus(), Power, "the layer's switch first");
+        pn.open_on(0.0, Settings);
+        assert_eq!(pn.focus(), Settings, "back from Settings: on ⚙");
     }
 
     #[test]
@@ -689,6 +720,22 @@ mod tests {
         assert_eq!(p.choice("tint"), "cyan", "Cool's blue, then cyan");
         assert_eq!(pn.pointer(600.0, 700.0, true, &mut p), Act::None, "inside the panel, on nothing");
         assert_eq!(pn.pointer(1200.0, 700.0, true, &mut p), Act::Close, "beside the panel");
+    }
+
+    #[test]
+    fn entrances() {
+        for e in prefs::EFFECTS {
+            let (tf, alpha) = entrance(e, ENTER_MS, 800.0);
+            assert_eq!((tf[0], tf[1], tf[2], alpha), (0.0, 0.0, 1.0, 1.0), "{e}: in place at the end");
+        }
+        let at = |e| entrance(e, 0.0, 800.0);
+        assert_eq!(at("edge"), ([-(W + X0), 0.0, 1.0, 0.0, 0.0], 0.0), "behind the left edge");
+        assert!(at("opposite").0[0] >= LAYOUT_W - X0, "behind the right edge");
+        assert_eq!(at("top").0[1], -(800.0 + Y0));
+        assert!(Y0 + at("bottom").0[1] >= LAYOUT_H, "under the bottom");
+        assert_eq!(at("fade"), (NO_TF, 0.0));
+        assert_eq!(at("pop").0, [0.0, 0.0, 0.85, X0, Y0 + 400.0]);
+        assert_eq!(at("none"), (NO_TF, 1.0), "at once");
     }
 
     #[test]

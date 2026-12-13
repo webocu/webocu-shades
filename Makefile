@@ -9,7 +9,7 @@
 #  make tv-add TV=ip         bind the TV once (asks for root's password); the TV targets need no TV= after
 #  make deploy               install + launch on the TV
 #  make tv-info              what the TV has (read only)
-#  make tv-probe WT=floating PROPS="needFocus=false" REGION=corner   the window strategy on the TV
+#  make tv-probe WT=overlay PROPS="needFocus=false" REGION=corner   the window strategy on the TV
 #  make clean | distclean | purge
 #
 #  Where things are:
@@ -64,7 +64,7 @@ KEYS     ?=
 PREFS    ?=
 NOROOT   ?=
 K        ?= DOWN
-WT       ?= floating
+WT       ?= overlay
 PROPS    ?= needFocus=false
 REGION   ?= corner
 
@@ -151,7 +151,7 @@ test: | $(STAMPS)/image ## unit tests (desktop) and the root scripts' tests unde
 # --- desktop -----------------------------------------------------------------------------------
 # The simulator: the app on the desktop, the TV played by made-up answers (NOROOT=1: no root either).
 
-shot: host ## simulator screenshot after KEYS (U D L R O B, W=timers+workers' replies, M<x>,<y> C=pointer, T<ms>, H=hide, I=start ring) -> build/shot.png
+shot: host ## simulator screenshot after KEYS (U D L R O B, W=timers+workers' replies, M<x>,<y> C=pointer, T<ms>, H=hide, I=start ring, F<id>=foreground app) -> build/shot.png
 	$(RUN) env SDL_VIDEODRIVER=offscreen SDL_RENDER_DRIVER=software \
 	  $(HOST_BIN) $(SIM_ARGS) $(if $(PREFS),--prefs $(PREFS)) --shot build/shot.png $(KEYS)
 
@@ -219,7 +219,7 @@ tv-launch: | tv-home ## start the app, or bring the running one back (relaunch)
 tv-log: | tv-home ## the app's log and the autostart daemon's on the TV (read only)
 	$(RUN) sh tools/tv.sh log $(JAIL_LOG)
 
-tv-probe: | tv-home ## close, then start with the probe: WT=floating|overlay|popup PROPS="k=v;k=v" REGION=corner|none|full
+tv-probe: | tv-home ## close, then start with the probe: WT=overlay|popup|floating PROPS="k=v;k=v" REGION=corner|none|full
 	$(RUN) sh tools/tv.sh close
 	$(RUN) sh tools/tv.sh launch '{"probe":true,"windowType":"$(WT)","props":"$(PROPS)","region":"$(REGION)"}'
 

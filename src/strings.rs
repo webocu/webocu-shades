@@ -62,6 +62,12 @@ pub fn tf(key: &str, args: &[(&str, &str)]) -> String {
     args.iter().fold(t(key), |s, (k, v)| s.replace(&format!("{{{k}}}"), v))
 }
 
+/// Seconds as a setting holds them ("0.3"): "0.3 s", "0,3 с".
+pub fn seconds(value: &str) -> String {
+    let n = if t("unit.decimal") == "," { value.replace('.', ",") } else { value.to_string() };
+    tf("unit.sec", &[("n", &n)])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

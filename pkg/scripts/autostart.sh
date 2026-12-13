@@ -20,13 +20,20 @@
 #   - an app being updated vanishes for a moment: it is gone only when appinfo.json is missing twice,
 #     GONE_WAIT seconds apart. Then the daemon removes its link and its own copy (the settings stay).
 #
-# The daemon looks every STEP seconds: the app's process is not there, the user did not close it, the
-# screen is on (an app started under a dark screen would light it): it launches the app with
-# {"boot":true} (no panel). Five launches in a row that do not stay up slow it to one try in ten
-# minutes. At boot the user's ✕ does not count: "Start with TV" opens it.
+# The daemon looks every few seconds, 3 by default (Settings -> Tweaks -> Restart check, saved as
+# "appWatchStep" and read again on every round). If the app's process is gone, the user did not close
+# it and the screen is on (an app started under a dark screen would light it), it launches the app
+# with {"boot":true} (no panel). This matters because the TV closes background apps whenever a
+# full-screen app starts. "off" keeps only the start at boot. FAILS launches in a row that do not
+# stay up slow it down to one try in ten minutes. At boot the user's ✕ does not count: "Start with
+# TV" opens it.
+#
+# `status` also puts a newer script in place of an older copy (after an update of the app) and starts
+# the daemon again from it.
 #
 # Everything outside the TV's own paths can be set from the environment (tools/test-autostart.sh):
-# APP_ID APPS DATA_ROOT INITD PROC PIDF LUNA_SEND STEP GONE_WAIT BOOT_TRIES BOOT_STEP ONCE AUTOSTART_START
+# APP_ID APPS DATA_ROOT INITD PROC PIDF LUNA_SEND STEP FAILS GONE_WAIT BOOT_TRIES BOOT_STEP ONCE
+# AUTOSTART_START
 
 SELF=$(readlink -f "$0" 2>/dev/null || echo "$0")
 HERE=$(cd "$(dirname "$SELF")" && pwd)
@@ -54,7 +61,8 @@ LOGF=$DATA/autostart.log
 PROC=${PROC:-/proc}
 PIDF=${PIDF:-/tmp/${SAFE}_autostart.pid}
 LUNA_SEND=${LUNA_SEND:-luna-send}
-STEP=${STEP:-30}
+STEP=${STEP:-3}
+FAILS=${FAILS:-10}
 GONE_WAIT=${GONE_WAIT:-15}
 BOOT_TRIES=${BOOT_TRIES:-60}
 BOOT_STEP=${BOOT_STEP:-5}
@@ -110,6 +118,15 @@ wanted() {
     ! grep -qs '"running":false' "$SETTINGS"
 }
 
+# Seconds between two looks, or "off": the settings' appWatchStep, else STEP.
+watch_step() {
+    v=$(sed -n 's/.*"appWatchStep" *: *"\([^"]*\)".*/\1/p' "$SETTINGS" 2>/dev/null | head -n 1)
+    case $v in
+    off | 1 | 2 | 3 | 5 | 10) echo "$v" ;;
+    *) echo "$STEP" ;;
+    esac
+}
+
 # The screen is on: a launch under a dark screen would paint the layer and light it. When the TV does
 # not say, it is taken as on.
 screen_on() {
@@ -139,7 +156,7 @@ daemon() {
         return 0
     fi
     echo $$ >"$PIDF"
-    log "daemon $$ for $APP_ID ($BIN), every ${STEP}s${1:+, $1}"
+    log "daemon $$ for $APP_ID ($BIN)${1:+, $1}"
     if gone; then
         cleanup
         return 0
@@ -155,9 +172,10 @@ daemon() {
         log "the app manager answers (after $n tries)"
     fi
     boot=$1
-    step=$STEP
+    slow=0
     fails=0
     launched=0
+    said=
     while :; do
         if ! link_ours; then
             log "the link is gone: stopping"
@@ -167,16 +185,21 @@ daemon() {
             cleanup
             break
         fi
+        every=$(watch_step)
+        if [ "$every" != "$said" ]; then
+            if [ "$every" = off ]; then log "watchdog off"; else log "watchdog every ${every}s"; fi
+            said=$every
+        fi
         if app_up; then
             [ "$launched" = 1 ] && log "the app is up"
             launched=0
             fails=0
-            step=$STEP
-        elif { [ "$boot" = boot ] || wanted; } && screen_on; then
+            slow=0
+        elif { [ "$boot" = boot ] || { [ "$every" != off ] && wanted; }; } && screen_on; then
             if [ "$launched" = 1 ]; then
                 fails=$((fails + 1))
-                if [ "$fails" -ge 5 ] && [ "$step" = "$STEP" ]; then
-                    step=600
+                if [ "$fails" -ge "$FAILS" ] && [ "$slow" = 0 ]; then
+                    slow=1
                     log "the app does not stay up: one try in ten minutes"
                 fi
             fi
@@ -185,7 +208,13 @@ daemon() {
             boot=
         fi
         [ "${ONCE:-0}" = 1 ] && break
-        sleep "$step"
+        if [ "$slow" = 1 ]; then
+            sleep 600
+        elif [ "$every" = off ]; then
+            sleep 5
+        else
+            sleep "$every"
+        fi
     done
     [ "$(cat "$PIDF" 2>/dev/null)" = "$$" ] && rm -f "$PIDF"
     return 0
@@ -235,10 +264,30 @@ do_off() {
     echo "ok off"
 }
 
+# status: an older copy (the app was updated) is replaced by this script, and its daemon by a new one.
+do_status() {
+    if ! link_ours; then
+        echo "ok off"
+        return 0
+    fi
+    if [ "$(readlink -f "$SELF")" != "$(readlink -f "$COPY")" ] && [ "$(cat "$SELF")" != "$(cat "$COPY" 2>/dev/null)" ]; then
+        if cp "$SELF" "$COPY.new" && chmod 755 "$COPY.new" && mv -f "$COPY.new" "$COPY"; then
+            p=$(other_daemon)
+            [ -n "$p" ] && kill "$p" 2>/dev/null
+            rm -f "$PIDF"
+            log "status: the copy updated"
+            [ "${AUTOSTART_START:-1}" = 1 ] && start_daemon
+        else
+            log "status: the copy could not be updated"
+        fi
+    fi
+    echo "ok on"
+}
+
 case ${1:-boot} in
 on) do_on ;;
 off) do_off ;;
-status) if link_ours; then echo "ok on"; else echo "ok off"; fi ;;
+status) do_status ;;
 boot | start)
     start_daemon boot
     exit 0
