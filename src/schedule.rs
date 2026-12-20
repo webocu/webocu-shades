@@ -1,7 +1,8 @@
 //! The schedule: the layer goes off at End and comes back at Start, every day (a window may run past
 //! midnight, 21:00–07:00). It acts only when a boundary is crossed, and when it is first checked (at
 //! start, or when it is switched on): a hand that turns the layer on or off in between wins until the
-//! next boundary.
+//! next boundary. The hand's time is kept in the settings, so that a start of the app before that
+//! boundary (the TV closed it, Autostart brought it back) leaves the layer as the hand set it.
 //!
 //! The schedule only turns the layer back on if it was the one that turned it off. When the user
 //! switched it off with ⏻, Start shows a toast and leaves it off, so the app can run just for the
@@ -71,11 +72,46 @@ impl Schedule {
     }
 }
 
+/// Whether Start (`from`) or End (`to`) came between `since` and `now` (seconds since the epoch,
+/// local time `offset_min` minutes east of UTC). A clock that went back, or a day or more, counts as
+/// crossed.
+pub fn crossed(since: i64, now: i64, offset_min: i32, from: u32, to: u32) -> bool {
+    const DAY: i64 = 86_400;
+    let span = now - since;
+    if !(0..DAY).contains(&span) {
+        return true;
+    }
+    let local = (since + offset_min as i64 * 60).rem_euclid(DAY);
+    [from, to].iter().any(|&b| {
+        let ahead = (b as i64 * 60 - local).rem_euclid(DAY);
+        (if ahead == 0 { DAY } else { ahead }) <= span
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const H: u32 = 60;
+
+    #[test]
+    fn crossings_since_a_hand() {
+        // Local midnight of 2026-12-20 on a TV one hour east of UTC.
+        let midnight = 1_797_724_800 - 3600;
+        let at = |h: i64, m: i64| midnight + h * 3600 + m * 60;
+        let (from, to) = (21 * H, 7 * H);
+        assert!(!crossed(at(15, 0), at(15, 10), 60, from, to), "the same afternoon");
+        assert!(!crossed(at(15, 0), at(20, 59), 60, from, to), "just before Start");
+        assert!(crossed(at(15, 0), at(21, 0), 60, from, to), "Start");
+        assert!(!crossed(at(22, 0), at(24 + 6, 59), 60, from, to), "the night through");
+        assert!(crossed(at(22, 0), at(24 + 7, 0), 60, from, to), "End, the next morning");
+        assert!(crossed(at(15, 0), at(24 + 14, 0), 60, from, to), "both, within a day");
+        assert!(crossed(at(15, 0), at(24 + 15, 0), 60, from, to), "a whole day");
+        assert!(crossed(at(15, 0), at(14, 0), 60, from, to), "the clock went back");
+        assert!(!crossed(at(21, 0), at(21, 30), 60, from, to), "a hand right at Start");
+        assert!(!crossed(at(20, 30), at(21, 30), 0, from, to), "in UTC it is 19:30 to 20:30");
+        assert!(crossed(at(20, 30), at(21, 30), 60, from, to), "the TV's 20:30 to 21:30");
+    }
 
     #[test]
     fn windows() {

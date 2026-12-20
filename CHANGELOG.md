@@ -16,6 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - After a launch, and while there is nothing to launch (✕, a dark screen), the next check waits 3 s.
   While the app runs, a check only reads its process's name.
 
+### Fixed
+
+- When Autostart brings Shades back, the layer stays as it was set by hand; the schedule changes it
+  only at its next Start or End.
+
 ## [0.2.2] - 2026-12-13
 
 ### Added

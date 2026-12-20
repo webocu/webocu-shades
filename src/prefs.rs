@@ -54,6 +54,9 @@ pub const AUTO_HIDE: &[&str] = &["3", "5", "10", "20", "30", "60"];
 
 /// The schedule turned the layer off (End): Start may turn it on again. A hand on ⏻ clears it.
 pub const OFF_BY_SCHEDULE: &str = "offBySchedule";
+/// When a hand last set the layer (⏻, a look), in seconds since the epoch: the schedule leaves the
+/// layer so until its next boundary, also when the app starts again.
+pub const HAND_AT: &str = "handAt";
 
 /// Tweaks -> Corner delay, seconds.
 pub const CORNER_DELAYS: &[&str] = &["0", "0.3", "0.5", "0.7", "1", "2", "3"];
@@ -352,6 +355,11 @@ impl Prefs {
     /// A flag kept beside the options (not one of them): false when it is not there.
     pub fn map_bool(&self, key: &str) -> bool {
         self.map.get(key).and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    /// A number kept beside the options: None when it is not there.
+    pub fn map_i64(&self, key: &str) -> Option<i64> {
+        self.map.get(key).and_then(Value::as_i64)
     }
 
     pub fn on(&self, key: &str) -> bool {

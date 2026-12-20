@@ -49,7 +49,7 @@ use corner::Dwell;
 use ident::Ident;
 use menu::{MKey, Menu, Out};
 use panel::{Act, Key, Panel, TvState};
-use prefs::{Prefs, OFF_BY_SCHEDULE, RUNNING};
+use prefs::{Prefs, HAND_AT, OFF_BY_SCHEDULE, RUNNING};
 use schedule::{Schedule, Step};
 use serde_json::Value;
 use std::ffi::CString;
@@ -503,6 +503,14 @@ impl Main {
         let (enabled, from, to) = (p.on("schedule"), p.num("from") as u32, p.num("to") as u32);
         let first = self.schedule.first();
         let Some(inside) = self.schedule.check(enabled, clock::now(self.offset), from, to) else { return };
+        // Started again before the next boundary after a hand: the layer stays as the hand set it.
+        if let Some(at) = self.prefs.map_i64(HAND_AT).filter(|_| first) {
+            let offset = self.offset.unwrap_or_else(clock::libc_offset);
+            if !schedule::crossed(at, clock::utc_now(), offset, from, to) {
+                log!("schedule: left as set by hand at {}", clock::hhmm(clock::minute_of_day(at, offset) as i64));
+                return;
+            }
+        }
         let by_schedule = self.prefs.map_bool(OFF_BY_SCHEDULE);
         match schedule::step(inside, first, self.prefs.on("on"), by_schedule) {
             Step::Keep => {}
@@ -510,12 +518,14 @@ impl Main {
                 log!("schedule: layer on");
                 self.prefs.set("on", true.into());
                 self.prefs.remove(OFF_BY_SCHEDULE);
+                self.prefs.remove(HAND_AT);
                 self.layer_changed();
             }
             Step::TurnOff => {
                 log!("schedule: layer off");
                 self.prefs.set("on", false.into());
                 self.prefs.set(OFF_BY_SCHEDULE, true.into());
+                self.prefs.remove(HAND_AT);
                 self.layer_changed();
             }
             Step::Remind => {
@@ -706,11 +716,14 @@ impl Main {
                 // A new look is for seeing: the layer comes on.
                 self.prefs.set("on", true.into());
                 self.prefs.remove(OFF_BY_SCHEDULE);
+                self.prefs.set(HAND_AT, clock::utc_now().into());
                 self.layer_changed();
             }
             Act::Power => {
-                // A hand on ⏻: the schedule no longer turns the layer back on by itself.
+                // A hand on ⏻: the schedule no longer turns the layer back on by itself, and leaves it
+                // so until its next boundary.
                 self.prefs.remove(OFF_BY_SCHEDULE);
+                self.prefs.set(HAND_AT, clock::utc_now().into());
                 self.layer_changed();
             }
             Act::Eco => {
@@ -725,6 +738,8 @@ impl Main {
                     self.ui.toast(&tf("toast.scheduleOn", &[("from", &from), ("to", &to)]), self.now());
                 }
                 self.schedule_was_on = on;
+                // Switched on (or off): the schedule sets the layer now, whatever a hand did before.
+                self.prefs.remove(HAND_AT);
                 self.schedule.reset();
                 self.check_schedule();
                 self.dirty = true;
