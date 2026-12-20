@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-20
+
+### Changed
+
+- Start with TV is now Autostart, and its toast no longer speaks of the TV's start.
+- Settings → Tweaks → Restart check is now Shades check interval: 0.1, 0.2, 0.5, 1, 2 or 3 s, 1 s by
+  default (Off, 5 and 10 s are gone; a saved one becomes 1 s).
+- After a launch, and while there is nothing to launch (✕, a dark screen), the next check waits 3 s.
+  While the app runs, a check only reads its process's name.
+
 ## [0.2.2] - 2026-12-13
 
 ### Added
@@ -80,6 +90,7 @@ The first version: a dimming and tint layer over any app, with a panel in the to
   ares-setup-device profile, in the project's own Docker volume. The `tv-*` targets need no `TV=`
   after that. `make tv-list` and `make tv-remove` show and forget bound TVs.
 
-[Unreleased]: https://github.com/webocu/webocu-shades/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/webocu/webocu-shades/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/webocu/webocu-shades/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/webocu/webocu-shades/compare/v0.1.0...v0.2.2
 [0.1.0]: https://github.com/webocu/webocu-shades/releases/tag/v0.1.0

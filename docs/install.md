@@ -4,7 +4,7 @@
 |---|---|
 | App id | `webocu.shades` |
 | Package | ipk, `type: native`; the app runs in the Developer Mode jail |
-| Root | optional: the TV's energy saving where the TV refuses the app, and Start with TV, through the Homebrew Channel (`luna://org.webosbrew.hbchannel.service/exec`) |
+| Root | optional: the TV's energy saving where the TV refuses the app, and Autostart, through the Homebrew Channel (`luna://org.webosbrew.hbchannel.service/exec`) |
 | Licence | MIT; SDL-webOS (zlib) is bundled, see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) |
 
 ## From the Homebrew Channel (rooted TV)

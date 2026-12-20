@@ -110,7 +110,7 @@ const FADE_MS: f32 = 200.0;
 /// What the panel shows of the TV's own state.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TvState {
-    /// Start with TV is being switched (through root).
+    /// Autostart is being switched (through root).
     pub autostart_busy: bool,
     /// The TV has told its energy saving since the app started (else Eco is drawn faint).
     pub eco_known: bool,

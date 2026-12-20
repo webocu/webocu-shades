@@ -5,7 +5,7 @@
 //! the pointer reach the app below; resting the pointer there (0.5 s, Settings -> Tweaks), a click
 //! there, or launching the app again opens the panel. The panel's ⚙ opens the Settings window
 //! (language, app mode and the app list; theme, transparency, the panel's entrance; window type,
-//! corner delay, restart check), built as webocu-dock's. At start a ring shows in that corner at
+//! corner delay, Shades check interval), built as webocu-dock's. At start a ring shows in that corner at
 //! once and shrinks into it, to say where the panel is.
 //!
 //!   webocu-shades [params-json]                    on the TV (the app manager passes them)

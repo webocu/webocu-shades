@@ -18,7 +18,7 @@ tile.tint	Tint	Оттенок	Farbton	Tono	Teinte	Odcień	Нијанса	Від�
 tile.strength	Tint strength	Сила оттенка	Farbstärke	Intensidad del tono	Intensité de teinte	Siła odcienia	Јачина нијансе	Сила відтінку
 tile.eco	Eco mode	Эко-режим	Eco-Modus	Modo eco	Mode éco	Tryb eco	Еко режим	Еко-режим
 tile.schedule	Schedule	Расписание	Zeitplan	Horario	Planification	Harmonogram	Распоред	Розклад
-tile.autostart	Start with TV	Автозапуск	Autostart	Inicio automático	Démarrage auto	Autostart	Аутостарт	Автозапуск
+tile.autostart	Autostart	Автозапуск	Autostart	Inicio automático	Démarrage auto	Autostart	Аутостарт	Автозапуск
 tile.from	Start	Начало	Beginn	Inicio	Début	Początek	Почетак	Початок
 tile.to	End	Конец	Ende	Fin	Fin	Koniec	Крај	Кінець
 tint.none	None	Нет	Keiner	Ninguno	Aucune	Brak	Без	Немає
@@ -50,7 +50,7 @@ btn.settings	Settings	Настройки	Einstellungen	Ajustes	Paramètres	Ustaw
 toast.needRoot	Root privileges required	Требуются права root	Root-Rechte erforderlich	Se requieren privilegios de root	Privilèges root requis	Wymagane uprawnienia root	Потребне су root привилегије	Потрібні права root
 toast.failed	Request failed	Запрос не выполнен	Anfrage fehlgeschlagen	La petición falló	Requête échouée	Żądanie się nie udało	Захтев није успео	Запит не вдався
 toast.windowType	Applies after Shades restarts	Применится после перезапуска Shades	Gilt nach dem Neustart von Shades	Se aplica al reiniciar Shades	S'applique au redémarrage de Shades	Zadziała po restarcie Shades	Важи после поновног покретања Shades	Застосується після перезапуску Shades
-toast.autostartOn	Shades starts with the TV	Shades запускается вместе с ТВ	Shades startet mit dem Fernseher	Shades se inicia con el TV	Shades démarre avec le téléviseur	Shades uruchamia się z telewizorem	Shades се покреће са ТВ-ом	Shades запускається разом із ТВ
+toast.autostartOn	Autostart on	Автозапуск включён	Autostart an	Inicio automático activado	Démarrage auto activé	Autostart włączony	Аутостарт укључен	Автозапуск увімкнено
 toast.autostartOff	Autostart off	Автозапуск выключен	Autostart aus	Inicio automático desactivado	Démarrage auto désactivé	Autostart wyłączony	Аутостарт искључен	Автозапуск вимкнено
 toast.scheduleOn	On at {from}, off at {to}	Включится в {from}, выключится в {to}	Ein um {from}, aus um {to}	Se activa a las {from}, se desactiva a las {to}	Activé à {from}, désactivé à {to}	Włączy się o {from}, wyłączy o {to}	Укључује се у {from}, искључује у {to}	Увімкнеться о {from}, вимкнеться о {to}
 toast.scheduleOff	Schedule {time}: the layer is off	Расписание {time}: слой выключен	Zeitplan {time}: die Ebene ist aus	Horario {time}: la capa está desactivada	Planification {time} : le calque est désactivé	Harmonogram {time}: warstwa jest wyłączona	Распоред {time}: слој је искључен	Розклад {time}: шар вимкнено
@@ -163,8 +163,8 @@ tweaks.windowType.home	Home (danger!)	Home (осторожно!)	Home (Vorsicht!
 tweaks.windowType.system_ui	System UI (danger!)	System UI (осторожно!)	System UI (Vorsicht!)	System UI (¡cuidado!)	System UI (attention !)	System UI (uwaga!)	System UI (опрез!)	System UI (обережно!)
 tweaks.cornerDelay	Corner delay	Задержка угла	Verzögerung der Ecke	Retardo de la esquina	Délai du coin	Opóźnienie rogu	Кашњење угла	Затримка кута
 tweaks.cornerDelay.hint	How long the pointer rests in the top-left corner before the panel opens	Сколько курсор стоит в левом верхнем углу, прежде чем откроется панель	Wie lange der Zeiger oben links ruht, bevor das Panel aufgeht	Cuánto descansa el puntero en la esquina superior izquierda antes de abrir el panel	Temps de repos du pointeur dans le coin supérieur gauche avant que le panneau s'ouvre	Jak długo kursor stoi w lewym górnym rogu, zanim otworzy się panel	Колико показивач стоји у горњем левом углу пре него што се плоча отвори	Скільки курсор стоїть у лівому верхньому куті, перш ніж відкриється панель
-tweaks.watchStep	Restart check	Проверка перезапуска	Neustart-Prüfung	Comprobar reinicio	Vérif. du relancement	Sprawdzanie restartu	Провера поновног покретања	Перевірка перезапуску
-tweaks.watchStep.hint	How often Start with TV checks the app and opens it again if the TV closed it	Как часто «Автозапуск» проверяет приложение и открывает снова, если ТВ его закрыл	Wie oft „Autostart“ die App prüft und sie wieder öffnet, wenn der TV sie geschlossen hat	Cada cuánto «Inicio automático» revisa la app y la vuelve a abrir si el TV la cerró	Fréquence à laquelle « Démarrage auto » vérifie l'app et la rouvre si le TV l'a fermée	Jak często „Autostart” sprawdza aplikację i otwiera ją ponownie, jeśli TV ją zamknął	Колико често „Аутостарт“ проверава апликацију и поново је отвара ако ју је ТВ затворио	Як часто «Автозапуск» перевіряє застосунок і відкриває знову, якщо ТВ його закрив
+tweaks.watchStep	Shades check interval	Интервал проверки Shades	Prüfintervall für Shades	Intervalo de comprobación de Shades	Intervalle de vérif. de Shades	Interwał sprawdzania Shades	Интервал провере Shades	Інтервал перевірки Shades
+tweaks.watchStep.hint	How often Autostart checks Shades and opens it again if the TV closed it	Как часто «Автозапуск» проверяет приложение и открывает снова, если ТВ его закрыл	Wie oft „Autostart“ die App prüft und sie wieder öffnet, wenn der TV sie geschlossen hat	Cada cuánto «Inicio automático» revisa la app y la vuelve a abrir si el TV la cerró	Fréquence à laquelle « Démarrage auto » vérifie l'app et la rouvre si le TV l'a fermée	Jak często „Autostart” sprawdza aplikację i otwiera ją ponownie, jeśli TV ją zamknął	Колико често „Аутостарт“ проверава апликацију и поново је отвара ако ју је ТВ затворио	Як часто «Автозапуск» перевіряє застосунок і відкриває знову, якщо ТВ його закрив
 unit.sec	{n} s	{n} с	{n} s	{n} s	{n} s	{n} s	{n} с	{n} с
 unit.decimal	.	,	,	,	,	,	,	,
 unit.off	Off	Откл.	Aus	No	Non	Wył.	Иск.	Вимк.

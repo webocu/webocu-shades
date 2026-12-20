@@ -58,9 +58,9 @@ pub const OFF_BY_SCHEDULE: &str = "offBySchedule";
 /// Tweaks -> Corner delay, seconds.
 pub const CORNER_DELAYS: &[&str] = &["0", "0.3", "0.5", "0.7", "1", "2", "3"];
 
-/// Tweaks -> Restart check: how often the autostart daemon looks (seconds, or off). The daemon reads
+/// Tweaks -> Shades check interval: how often the autostart daemon looks, in seconds. The daemon reads
 /// "appWatchStep" from the settings file itself (scripts/autostart.sh has the same list and default).
-pub const WATCH_STEPS: &[&str] = &["off", "1", "2", "3", "5", "10"];
+pub const WATCH_STEPS: &[&str] = &["0.1", "0.2", "0.5", "1", "2", "3"];
 
 /// Where Prefs::language keeps the TV's language it found.
 const TV_LANGUAGE: &str = "tvLanguage";
@@ -97,7 +97,7 @@ pub static OPTS: &[Opt] = &[
         Choice(WINDOW_TYPES, "overlay", "tweaks.windowType")
     ),
     opt!("appCornerDelay", "tweaks.cornerDelay", "tweaks.cornerDelay.hint", Choice(CORNER_DELAYS, "0.5", "#sec")),
-    opt!("appWatchStep", "tweaks.watchStep", "tweaks.watchStep.hint", Choice(WATCH_STEPS, "3", "#sec")),
+    opt!("appWatchStep", "tweaks.watchStep", "tweaks.watchStep.hint", Choice(WATCH_STEPS, "1", "#sec")),
 ];
 
 pub fn opt(key: &str) -> &'static Opt {

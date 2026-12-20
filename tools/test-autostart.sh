@@ -2,7 +2,8 @@
 # Tests pkg/scripts/autostart.sh without a TV, under the shell given as $1 (busybox sh, as on the TV,
 # and dash; make test runs both). A made-up tree stands in for the app's folder, its data folder,
 # init.d and /proc, and a luna-send stand-in answers the app manager and the power state and writes
-# down every call. The daemon runs one round at a time (ONCE=1). Runs in the build container.
+# down every call. The daemon runs one round at a time (ROUNDS=1) unless a test says otherwise. Runs
+# in the build container.
 #
 #   sh tools/test-autostart.sh "busybox sh"
 set -eu
@@ -46,12 +47,25 @@ busybox*)
     ;;
 esac
 
+# grep writes down each look through /proc (grep -l) into grep.log.
+mkdir -p "$T/wrap"
+cat >"$T/wrap/grep" <<EOF
+#!/bin/sh
+[ "\$1" = -lsx ] && echo "\$*" >>"$T/grep.log"
+exec "$(PATH=$TOOLS_PATH command -v grep)" "\$@"
+EOF
+chmod 755 "$T/wrap/grep"
+TOOLS_PATH=$T/wrap:$TOOLS_PATH
+
 run() { # script, args...
     s=$1
     shift
     env PATH="$TOOLS_PATH" APP_ID= APPS="$APPS" DATA_ROOT="$T/data" INITD="$T/initd" PROC="$T/proc" \
-        PIDF="$T/daemon.pid" LUNA_SEND="$T/bin/luna-send" GONE_WAIT=0 BOOT_STEP=0 ONCE=1 AUTOSTART_START=0 \
-        $SHELL_UNDER_TEST "$s" "$@" | tail -n 1
+        PIDF="$T/daemon.pid" LUNA_SEND="$T/bin/luna-send" GONE_WAIT=0 BOOT_STEP=0 AUTOSTART_START=0 \
+        ROUNDS="${ROUNDS:-1}" $SHELL_UNDER_TEST "$s" "$@" | tail -n 1
+}
+looks() {
+    cat "$T/grep.log" 2>/dev/null | wc -l | tr -d ' '
 }
 launches() {
     grep -c '/launch' "$T/calls.log" 2>/dev/null || true
@@ -99,22 +113,30 @@ run "$LINK" daemon >/dev/null
 check "active standby is no screen on" "$(launches)" "2"
 printf 'Active' >"$T/power"
 
-# Tweaks -> Restart check: the step comes from the settings; off keeps only the start at boot.
-check "the default step" "$(grep -c 'watchdog every 3s' "$DATA/autostart.log")" "$(grep -c 'daemon ' "$DATA/autostart.log")"
-printf '{"running":true,"appWatchStep":"10"}' >"$DATA/settings.json"
+# Tweaks -> Shades check interval: the step comes from the settings; a value not in the list (off, 5
+# and 10 of 0.2.2 among them) is the default, 1 s.
+check "the default step" "$(grep -c 'watchdog every 1s' "$DATA/autostart.log")" "$(grep -c 'daemon ' "$DATA/autostart.log")"
+printf '{"running":true,"appWatchStep":"0.2"}' >"$DATA/settings.json"
 run "$LINK" daemon >/dev/null
-check "the step from the settings" "$(tail -n 2 "$DATA/autostart.log" | grep -c 'watchdog every 10s')" "1"
-check "launched with a step of 10" "$(launches)" "3"
-printf '{"running":true,"appWatchStep":"off"}' >"$DATA/settings.json"
+check "the step from the settings" "$(tail -n 2 "$DATA/autostart.log" | grep -c 'watchdog every 0.2s')" "1"
+check "launched with a step of 0.2" "$(launches)" "3"
+for old in off 5 7; do
+    printf '{"running":true,"appWatchStep":"%s"}' "$old" >"$DATA/settings.json"
+    run "$LINK" daemon >/dev/null
+    check "$old is not in the list: the default" "$(tail -n 2 "$DATA/autostart.log" | grep -c 'watchdog every 1s')" "1"
+done
+check "launched with the default" "$(launches)" "6"
+
+# A short step: while the app runs, a look reads its pid's comm, not all of /proc.
+printf '{"running":true,"appWatchStep":"0.1"}' >"$DATA/settings.json"
+printf 'webocu-shades\n' >"$T/proc/1/comm"
+before=$(looks)
+ROUNDS=4
 run "$LINK" daemon >/dev/null
-check "off: no launch" "$(launches)" "3"
-check "off: said so" "$(tail -n 1 "$DATA/autostart.log" | grep -c 'watchdog off')" "1"
-run "$LINK" daemon boot >/dev/null
-check "off: still the start at boot" "$(launches)" "4"
-printf '{"running":true,"appWatchStep":"7"}' >"$DATA/settings.json"
-run "$LINK" daemon >/dev/null
-check "a step not in the list: the default" "$(tail -n 2 "$DATA/autostart.log" | grep -c 'watchdog every 3s')" "1"
-check "launched with the default" "$(launches)" "5"
+ROUNDS=
+check "four rounds, the app runs: one look through /proc" "$(($(looks) - before))" "1"
+check "four rounds, the app runs: no launch" "$(launches)" "6"
+printf 'init\n' >"$T/proc/1/comm"
 printf '{"on":true,"running":true}' >"$DATA/settings.json"
 
 # status puts the newer script in place of an older copy.
@@ -126,7 +148,7 @@ check "logged" "$(grep -c 'the copy updated' "$DATA/autostart.log")" "1"
 run "$APP/scripts/autostart.sh" status >/dev/null
 check "the same copy: left alone" "$(grep -c 'the copy updated' "$DATA/autostart.log")" "1"
 check "the boot link returns at once" "$(PIDF=x run "$LINK")" ""
-check "a log" "$(grep -c 'launch (' "$DATA/autostart.log")" "5"
+check "a log" "$(grep -c 'launch (' "$DATA/autostart.log")" "6"
 
 # Off, and the app gone.
 check "off" "$(run "$APP/scripts/autostart.sh" off)" "ok off"
@@ -139,7 +161,7 @@ rm "$APP/appinfo.json"
 run "$LINK" daemon >/dev/null
 check "uninstalled: the link removed" "$(ls "$T/initd" | wc -l | tr -d ' ')" "0"
 check "uninstalled: the copy removed" "$([ -f "$DATA/autostart.sh" ] && echo there || echo gone)" "gone"
-check "uninstalled: no launch" "$(launches)" "5"
+check "uninstalled: no launch" "$(launches)" "6"
 check "not installed: no on" "$(run "$APP/scripts/autostart.sh" on)" "error webocu.shades is not installed"
 for bad in 'a;b' '.x' '-x' 'a b' "\$(id)"; do
     check "refuses '$bad'" "$(env APP_ID="$bad" $SHELL_UNDER_TEST "$APP/scripts/autostart.sh" status)" "error bad id"

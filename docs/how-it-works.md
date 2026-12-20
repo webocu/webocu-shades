@@ -32,14 +32,15 @@ of [WebOCU Dock](https://github.com/webocu/webocu-dock).
   Each request goes as the app first, then as root through the Homebrew Channel; without root a
   toast says "Root privileges required" and the tile goes back to what the TV keeps. The last value
   read is kept in the settings.
-- **Start with TV** (`pkg/scripts/autostart.sh`, as root). `on` copies the script into the app's data
+- **Autostart** (`pkg/scripts/autostart.sh`, as root). `on` copies the script into the app's data
   folder and links it as `/var/lib/webosbrew/init.d/00_webocu_shades_autostart` (no dot: older BusyBox run-parts
   skip such names). At boot the link starts a daemon in the background and returns. The daemon waits
   for the app manager and launches the app with `{"boot":true}`, then launches it again if its process
   is gone, unless the user closed it with ✕ (`"running":false` in the settings) or the screen is dark.
-  It looks every 3 s, or as Tweaks → Restart check says (`appWatchStep`, read from the settings on
-  every round; Off leaves only the start at boot). The TV closes background apps when a full-screen
-  app starts, and this brings the app back. When the app is uninstalled the daemon removes its link
+  It looks every 1 s, or as Tweaks → Shades check interval says (`appWatchStep`: 0.1 to 3 s, read
+  from the settings about every 3 s). While the app runs a look only reads its `/proc/<pid>/comm`;
+  after a launch, and while there is nothing to launch, the next look comes after 3 s. The TV closes
+  background apps when a full-screen app starts, and this brings the app back. When the app is uninstalled the daemon removes its link
   and its copy. After an update the app's `status` call puts the new script in place of the old copy.
 - **Settings** are `/media/developer/apps/var/lib/webocu/webocu.shades/settings.json`; the log is
   `/tmp/webocu-shades.log` in the jail, the daemon's `autostart.log` next to the settings.

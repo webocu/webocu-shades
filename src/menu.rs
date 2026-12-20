@@ -1017,12 +1017,12 @@ mod tests {
         assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Changed);
         assert_eq!(c.prefs.corner_ms(), 0.0);
         m.key(MKey::Down, &mut c, 0.0);
-        assert_eq!(Menu::status(Opt("appWatchStep"), &c), "3 s");
+        assert_eq!(Menu::status(Opt("appWatchStep"), &c), "1 s");
         m.key(MKey::Ok, &mut c, 0.0);
         m.key(MKey::Down, &mut c, 0.0);
         assert_eq!(m.key(MKey::Ok, &mut c, 0.0), Out::Changed);
-        assert_eq!(c.prefs.choice("appWatchStep"), "off");
-        assert_eq!(Menu::status(Opt("appWatchStep"), &c), "Off");
+        assert_eq!(c.prefs.choice("appWatchStep"), "0.1");
+        assert_eq!(Menu::status(Opt("appWatchStep"), &c), "0.1 s");
     }
 
     #[test]
@@ -1049,6 +1049,7 @@ mod tests {
         assert_eq!(Menu::value_label("appEffect", "top"), "Slide from the top");
         assert_eq!(Menu::value_label("appWindowType", "system_ui"), "System UI (danger!)");
         assert_eq!(Menu::value_label("appCornerDelay", "0.7"), "0.7 s");
+        assert_eq!(Menu::value_label("appWatchStep", "0.1"), "0.1 s");
         for key in
             ["appLanguage", "appAccent", "appEffect", "appAutoHide", "appWindowType", "appCornerDelay", "appWatchStep"]
         {

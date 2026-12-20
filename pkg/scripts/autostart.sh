@@ -1,7 +1,7 @@
 #!/bin/sh
 # WebOCU Shades autostart: opens the app when the TV starts, and again when it has ended while the user
 # had not closed it (the panel's ✕ writes "running":false into the settings). Run as root: the app's
-# "Start with TV" tile calls it through the Homebrew Channel, and the Homebrew Channel runs its link at
+# "Autostart" tile calls it through the Homebrew Channel, and the Homebrew Channel runs its link at
 # boot.
 #
 #   sh autostart.sh on | off | status    for the app; the last line says "ok on", "ok off" or "error <why>"
@@ -20,20 +20,23 @@
 #   - an app being updated vanishes for a moment: it is gone only when appinfo.json is missing twice,
 #     GONE_WAIT seconds apart. Then the daemon removes its link and its own copy (the settings stay).
 #
-# The daemon looks every few seconds, 3 by default (Settings -> Tweaks -> Restart check, saved as
-# "appWatchStep" and read again on every round). If the app's process is gone, the user did not close
-# it and the screen is on (an app started under a dark screen would light it), it launches the app
-# with {"boot":true} (no panel). This matters because the TV closes background apps whenever a
-# full-screen app starts. "off" keeps only the start at boot. FAILS launches in a row that do not
-# stay up slow it down to one try in ten minutes. At boot the user's ✕ does not count: "Start with
-# TV" opens it.
+# The daemon looks every 0.1 to 3 s, 1 by default (Settings -> Tweaks -> Shades check interval, saved
+# as "appWatchStep"). If the app's process is gone, the user did not close it and the screen is on
+# (an app started under a dark screen would light it), it launches the app with {"boot":true} (no
+# panel). This matters because the TV closes background apps whenever a full-screen app starts.
+# FAILS launches in a row that do not stay up slow it down to one try in ten minutes. At boot the
+# user's ✕ does not count: Autostart opens it.
+#
+# A short step stays cheap: a look while the app runs reads only its /proc/<pid>/comm; the link, the
+# install and the step are looked at about every 3 s; after a launch the next look waits LAUNCH_WAIT,
+# and while there is nothing to launch (✕, a dark screen) IDLE_WAIT.
 #
 # `status` also puts a newer script in place of an older copy (after an update of the app) and starts
 # the daemon again from it.
 #
 # Everything outside the TV's own paths can be set from the environment (tools/test-autostart.sh):
-# APP_ID APPS DATA_ROOT INITD PROC PIDF LUNA_SEND STEP FAILS GONE_WAIT BOOT_TRIES BOOT_STEP ONCE
-# AUTOSTART_START
+# APP_ID APPS DATA_ROOT INITD PROC PIDF LUNA_SEND STEP FAILS GONE_WAIT BOOT_TRIES BOOT_STEP LAUNCH_WAIT
+# IDLE_WAIT ROUNDS (stop after so many rounds) AUTOSTART_START
 
 SELF=$(readlink -f "$0" 2>/dev/null || echo "$0")
 HERE=$(cd "$(dirname "$SELF")" && pwd)
@@ -61,11 +64,13 @@ LOGF=$DATA/autostart.log
 PROC=${PROC:-/proc}
 PIDF=${PIDF:-/tmp/${SAFE}_autostart.pid}
 LUNA_SEND=${LUNA_SEND:-luna-send}
-STEP=${STEP:-3}
+STEP=${STEP:-1}
 FAILS=${FAILS:-10}
 GONE_WAIT=${GONE_WAIT:-15}
 BOOT_TRIES=${BOOT_TRIES:-60}
 BOOT_STEP=${BOOT_STEP:-5}
+LAUNCH_WAIT=${LAUNCH_WAIT:-3}
+IDLE_WAIT=${IDLE_WAIT:-3}
 SAM=luna://com.webos.service.applicationmanager
 
 # The binary's name as /proc/<pid>/comm shows it (15 characters at most).
@@ -109,8 +114,17 @@ cleanup() {
     rm -f "$COPY" "$COPY.new"
 }
 
+# The app runs: the pid found last still is it (a shell builtin, no process), else a look through
+# /proc.
+PID=
 app_up() {
-    grep -qsx "$BIN" "$PROC"/[0-9]*/comm
+    if [ -n "$PID" ] && read -r c 2>/dev/null <"$PROC/$PID/comm" && [ "$c" = "$BIN" ]; then
+        return 0
+    fi
+    f=$(grep -lsx "$BIN" "$PROC"/[0-9]*/comm | head -n 1)
+    PID=${f%/comm}
+    PID=${PID##*/}
+    [ -n "$f" ]
 }
 
 # The user has not closed the app with ✕.
@@ -118,13 +132,18 @@ wanted() {
     ! grep -qs '"running":false' "$SETTINGS"
 }
 
-# Seconds between two looks, or "off": the settings' appWatchStep, else STEP.
+# Seconds between two looks: the settings' appWatchStep, else STEP.
 watch_step() {
     v=$(sed -n 's/.*"appWatchStep" *: *"\([^"]*\)".*/\1/p' "$SETTINGS" 2>/dev/null | head -n 1)
     case $v in
-    off | 1 | 2 | 3 | 5 | 10) echo "$v" ;;
+    0.1 | 0.2 | 0.5 | 1 | 2 | 3) echo "$v" ;;
     *) echo "$STEP" ;;
     esac
+}
+
+# sleep, and a whole second where this sleep takes no fractions (no loop without a pause).
+nap() {
+    sleep "$1" 2>/dev/null || sleep 1
 }
 
 # The screen is on: a launch under a dark screen would paint the layer and light it. When the TV does
@@ -176,26 +195,40 @@ daemon() {
     fails=0
     launched=0
     said=
+    till_check=0
+    round=0
     while :; do
-        if ! link_ours; then
-            log "the link is gone: stopping"
-            break
+        # The link, the install and the step: about every 3 s.
+        if [ "$till_check" -le 0 ]; then
+            if ! link_ours; then
+                log "the link is gone: stopping"
+                break
+            fi
+            if gone; then
+                cleanup
+                break
+            fi
+            every=$(watch_step)
+            if [ "$every" != "$said" ]; then
+                log "watchdog every ${every}s"
+                said=$every
+            fi
+            case $every in
+            0.1) till_check=30 ;;
+            0.2) till_check=15 ;;
+            0.5) till_check=6 ;;
+            1) till_check=3 ;;
+            *) till_check=1 ;;
+            esac
         fi
-        if gone; then
-            cleanup
-            break
-        fi
-        every=$(watch_step)
-        if [ "$every" != "$said" ]; then
-            if [ "$every" = off ]; then log "watchdog off"; else log "watchdog every ${every}s"; fi
-            said=$every
-        fi
+        till_check=$((till_check - 1))
+        pause=$every
         if app_up; then
             [ "$launched" = 1 ] && log "the app is up"
             launched=0
             fails=0
             slow=0
-        elif { [ "$boot" = boot ] || { [ "$every" != off ] && wanted; }; } && screen_on; then
+        elif { [ "$boot" = boot ] || wanted; } && screen_on; then
             if [ "$launched" = 1 ]; then
                 fails=$((fails + 1))
                 if [ "$fails" -ge "$FAILS" ] && [ "$slow" = 0 ]; then
@@ -206,14 +239,18 @@ daemon() {
             launch "${boot:-watchdog}"
             launched=1
             boot=
+            pause=$LAUNCH_WAIT
+        else
+            pause=$IDLE_WAIT
         fi
-        [ "${ONCE:-0}" = 1 ] && break
+        round=$((round + 1))
+        [ "$round" = "${ROUNDS:-0}" ] && break
+        # A longer pause than the step: the next round looks at the link and the step again.
+        [ "$pause" = "$every" ] && [ "$slow" = 0 ] || till_check=0
         if [ "$slow" = 1 ]; then
             sleep 600
-        elif [ "$every" = off ]; then
-            sleep 5
         else
-            sleep "$every"
+            nap "$pause"
         fi
     done
     [ "$(cat "$PIDF" 2>/dev/null)" = "$$" ] && rm -f "$PIDF"
